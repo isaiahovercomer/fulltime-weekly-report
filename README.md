@@ -59,4 +59,4 @@
 
 ## 版本號
 
-- 每頁最下面顯示「全時間工作重點回報 v1.N・日期 更新」，版本號存在 `VERSION`。每次改版（commit 前）執行 `sh scripts/bump-version.sh`：版本號 +1、日期改成今天，並重新產生 index.html
+- 語意化版本 vX.Y.Z，每頁最下面顯示「平台名稱 vX.Y.Z（日期）」，版本號存在 `VERSION`。改版時執行 `sh scripts/bump-version.sh`（新功能，次版號 +1）、`patch`（修正）或 `major`（大改版），會一起更新日期、`sw.js` 快取名稱並重新產生 index.html

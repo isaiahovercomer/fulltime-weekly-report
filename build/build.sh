@@ -36,7 +36,7 @@ cat <<'H'
 <body>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
 H
-echo "<footer class=\"app-ver\" id=\"app-ver\">全時間工作重點回報 $VER・$VDATE 更新</footer>"
+echo "<footer class=\"app-ver\" id=\"app-ver\">全時間工作重點回報 $VER（$VDATE）</footer>"
 cat <<'H'
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
