@@ -468,10 +468,15 @@
   .sk-card { background: var(--paper); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
   @keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+  /* 最下面的版本號 */
+  #app { padding-bottom: 24px !important; }
+  .app-ver { max-width: 480px; margin: 0 auto; text-align: center; font-size: 12px; color: var(--ink-2, #8a8a84); padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
 </style>
 </head>
 <body>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
+<footer class="app-ver" id="app-ver">全時間工作重點回報 v1.21・2026/11/26 更新</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 <script>

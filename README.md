@@ -56,3 +56,7 @@
 - 前端：改 `build/` → `build/build.sh` → push，GitHub Pages 自動部署
 - 後端：Apps Script 換成新的 `Code.gs` → 有新工作表或欄位時執行 `setup()` → 部署 → 管理部署作業 → 鉛筆 → 建立新版本
 - 新功能要在教學加一步（`since: 新版本`）並把 `TOUR_VERSION` 加 1
+
+## 版本號
+
+- 每頁最下面顯示「全時間工作重點回報 v1.N・日期 更新」，版本號存在 `VERSION`。每次改版（commit 前）執行 `sh scripts/bump-version.sh`：版本號 +1、日期改成今天，並重新產生 index.html

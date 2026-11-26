@@ -117,3 +117,7 @@
   .sk-card { background: var(--paper); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
   @keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+  /* 最下面的版本號 */
+  #app { padding-bottom: 24px !important; }
+  .app-ver { max-width: 480px; margin: 0 auto; text-align: center; font-size: 12px; color: var(--ink-2, #8a8a84); padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
