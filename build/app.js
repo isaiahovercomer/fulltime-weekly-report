@@ -314,19 +314,11 @@ async function apiRaw(action, data = {}) {
 const READS = new Set(['home', 'project', 'projectStats', 'weekReports', 'myReports', 'myData']);
 const CACHE_KEY = 'report.cache.v1';
 let CACHE = {};
-try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); const tk = (getSession() || {}).token || ''; CACHE = c.owner === tk.slice(0, 12) ? c.data || {} : {}; } catch (e) { CACHE = {}; }
-let cacheTimer;
-function saveCache() {
-  clearTimeout(cacheTimer);
-  cacheTimer = setTimeout(() => {
-    try {
-      const keys = Object.keys(CACHE); while (keys.length > 40) delete CACHE[keys.shift()];
-      const str = JSON.stringify({ owner: ((getSession() || {}).token || '').slice(0, 12), data: CACHE });
-      if (str.length < 3e6) localStorage.setItem(CACHE_KEY, str); else localStorage.removeItem(CACHE_KEY);
-    } catch (e) {}
-  }, 300);
-}
-function clearCache() { CACHE = {}; INFLIGHT.clear(); saveCache(); }
+// 移除舊版持久快取，避免在裝置上保存回報及個人資料。
+try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
+function saveCache() {}
+let cacheGeneration = 0;
+function clearCache() { cacheGeneration++; CACHE = {}; INFLIGHT.clear(); saveCache(); }
 /** 送出、修改、刪除之後：清掉暫存，並馬上在背景重抓首頁和這個項目，回去時就不用等 */
 function afterWrite(data) {
   clearCache();
@@ -340,7 +332,8 @@ function apiCached(action, data = {}, onFresh) {
   const k = ckey(action, data), old = CACHE[k];
   let p = INFLIGHT.get(k);
   if (!p) {
-    p = api(action, data).then(r => { CACHE[k] = r; saveCache(); return r; }).finally(() => INFLIGHT.delete(k));
+    const generation = cacheGeneration;
+    p = api(action, data).then(r => { if (generation !== cacheGeneration) throw new Error('資料已更新，請重新載入'); CACHE[k] = r; saveCache(); return r; }).finally(() => { if (INFLIGHT.get(k) === p) INFLIGHT.delete(k); });
     INFLIGHT.set(k, p);
   }
   if (old === undefined) return p;
@@ -546,23 +539,28 @@ function drawFields() {
     d[b.dataset.add].push({ n: '', t: [] }); drawFields();
     const ins = $$(`[data-list="${b.dataset.add}"]`); ins[ins.length - 1].focus();
   });
-  $$('[data-delph]').forEach(b => b.onclick = () => { d[b.dataset.delph].splice(+b.dataset.i, 1); drawFields(); });
+  $$('[data-delph]').forEach(b => b.onclick = () => { const url = d[b.dataset.delph].splice(+b.dataset.i, 1)[0]; drawFields(); api('discardImage', { url }).catch(e => toast('清理照片失敗：' + e.message)); });
   $$('[data-photo]').forEach(inp => inp.onchange = () => uploadPhotos(inp));
 }
 
+let pendingUploads = 0;
 async function uploadPhotos(inp) {
-  const fid = inp.dataset.photo, files = Array.from(inp.files || []);
+  const form = R, fid = inp.dataset.photo, files = Array.from(inp.files || []);
+  pendingUploads++; const submit = $('submit'); if (submit) { submit.disabled = true; submit.textContent = '照片上傳中…'; }
   inp.value = '';
   const st = $(`ph-status-${fid}`);
-  for (const file of files) {
-    if (R.data[fid].length >= MAX_PHOTOS) { toast(`最多 ${MAX_PHOTOS} 張`); break; }
+  try { for (const file of files) {
+    if (form.data[fid].length >= MAX_PHOTOS) { toast(`最多 ${MAX_PHOTOS} 張`); break; }
     st.textContent = '上傳中…';
     try {
       const dataUrl = await shrinkImage(file, 1200, 0.82);
-      R.data[fid].push((await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url);
+      const url = (await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url;
+      if (R !== form || !$('rform') || form.data[fid].length >= MAX_PHOTOS) { await api('discardImage', { url }); } else form.data[fid].push(url);
     } catch (e) { toast('上傳失敗：' + e.message); }
+  } } finally {
+    pendingUploads--;
+    if (R === form && $('rform')) { drawFields(); const btn = $('submit'); if (btn && !pendingUploads) { btn.disabled = false; btn.textContent = form.mine ? '儲存修改並發到群組' : '送出回報'; } }
   }
-  drawFields();
 }
 
 function shrinkImage(file, maxW, quality) {
@@ -596,13 +594,14 @@ function cleanData(p, d) {
 }
 
 async function submitReport() {
+  if (pendingUploads) { toast('請等照片上傳完成'); return; }
   const p = R.project, btn = $('submit'), label = btn.textContent;
   const data = cleanData(p, R.data);
   const missingInfo = p.fields.filter(f => f.type === 'info' && !data[f.id]).map(f => f.label);
   if (missingInfo.length) { toast(`請填寫${missingInfo.join('、')}`); return; }
   btn.disabled = true; btn.textContent = '送出中';
   try {
-    const r = await api('submit', { projectId: p.id, week: R.week, data });
+    const r = await api('submit', { projectId: p.id, week: R.week, data, version: R.mine ? R.mine.version : '' });
     resultView(r.report, true, r.updated, r);
   } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = label; }
 }
@@ -690,9 +689,9 @@ async function historyFlow(pid) {
 
 /** 本週大家的回報（每週的文字大家都看得到） */
 async function weekAllFlow(pid, wk) {
-  if (CACHE[ckey('weekReports', { projectId: pid, week: wk })] === undefined) view(loading());
+  view(loading());
   let nav; const start = NAV;
-  const r = await apiCached('weekReports', { projectId: pid, week: wk }, () => { if (stillHere(nav)) weekAllFlow(pid, wk); });
+  const r = await api('weekReports', { projectId: pid, week: wk });
   if (NAV !== start) return;
   const p = r.project;
   MANAGING = false;
@@ -724,7 +723,7 @@ function deleteMine(btn, rep) {
   });
 }
 let MANAGING = false; // 正在看自己負責的項目（每週、個人紀錄）
-const canDelete = x => ME && (x.userId === ME.userId || ME.isAdmin || MANAGING);
+const canDelete = x => ME && ((x.mine || x.userId === ME.userId) || ME.isAdmin || MANAGING);
 
 /** 一則回報（可展開）；自己的回報或管理員可以刪除 */
 function repCard(p, x, open, showWeek) {
@@ -1301,7 +1300,7 @@ async function myDataFlow() {
       ${info.map(([k, v], i) => `<label class="field"><span>${esc(k)}</span><input class="inp" data-mdk="${esc(k)}" value="${esc(v)}" maxlength="30"></label>`).join('')}
       <button class="btn send" id="md-save" style="margin-top:4px">儲存</button>
       <p class="muted" style="margin-top:14px">LINE：${esc(d.lineName || '')}・已回報 ${d.reports} 次</p>
-      <p class="muted" style="margin-top:14px">刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裡的圖卡無法收回。</p>
+      <p class="muted" style="margin-top:14px">刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。照片會移至雲端硬碟垃圾桶；已經貼在群組裡的圖卡無法收回，LINE 可能保留快取。</p>
       <button class="btn cancel" id="md-del" style="margin-top:10px">刪除我的資料</button>
     </div>`)}`);
   $('back').onclick = back;
