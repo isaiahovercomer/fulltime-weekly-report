@@ -11,7 +11,8 @@ const DEMO_MODE = PARAMS.get('demo') || '';
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let NAV = 0; // 每換一次畫面加 1；背景抓到新資料時，只在使用者還停在同一個畫面才重畫
-const view = html => { NAV++; $app.innerHTML = html; window.scrollTo(0, 0); };
+let ACTIVE_DRAFT_FORM = null;
+const view = html => { cleanupActiveDrafts(); NAV++; $app.innerHTML = html; window.scrollTo(0, 0); };
 const $ = id => document.getElementById(id);
 const $$ = sel => Array.from(document.querySelectorAll(sel));
 /** 載入中的骨架畫面：先把版面排出來，資料到了再填進去 */
@@ -263,6 +264,7 @@ async function demoApi(action, d) {
     case 'deleteProject': demo.projects = demo.projects.filter(p => p.id !== d.projectId); return { ok: true };
     case 'removeMember': demo.members[d.projectId] = demo.members[d.projectId].filter(u => u !== d.userId); return { ok: true, ...statsOf(P(d.projectId)) };
     case 'uploadImage': return { ok: true, url: d.data };
+    case 'discardImage': return { ok: true };
     case 'myData': return { ok: true, found: !!demo.people[me], name: prof().name, info: prof().info, lineName: '簡晨光 Isaiah Chien', reports: demo.reports.filter(r => r.userId === me).length, projects: 1 };
     case 'deleteReport': { const r = demo.reports.find(x => x.id === d.reportId); if (!r) throw new Error('找不到這則回報'); if (r.userId !== me && !demo.me.isAdmin) throw new Error('只能刪除自己的回報'); demo.reports = demo.reports.filter(x => x !== r); return { ok: true, week: r.week }; }
     case 'deleteMyData': return { ok: true, reports: demo.reports.filter(r => r.userId === me).length };
@@ -288,7 +290,7 @@ async function api(action, data = {}) {
   return apiRaw(action, data);
 }
 async function apiRaw(action, data = {}) {
-  if (DEMO) { const r = await demoApi(action, data); if (!READS.has(action) && action !== 'uploadImage') afterWrite(data); return JSON.parse(JSON.stringify(r)); }
+  if (DEMO) { const r = await demoApi(action, data); if (!READS.has(action) && action !== 'uploadImage' && action !== 'discardImage') afterWrite(data); return JSON.parse(JSON.stringify(r)); }
   const body = { action, ...data };
   const s = action === 'session' ? null : getSession();
   if (s) body.session = s.token; else { await LIFF_READY; body.idToken = liff.getIDToken(); }
@@ -304,7 +306,7 @@ async function apiRaw(action, data = {}) {
     if (j.error === 'TOKEN_EXPIRED') { await LIFF_READY; liff.logout(); liff.login({ redirectUri: location.href }); throw new Error('登入已過期，正在重新登入'); }
     throw new Error(j.error);
   }
-  if (!READS.has(action) && action !== 'session' && action !== 'uploadImage') afterWrite(data);
+  if (!READS.has(action) && action !== 'session' && action !== 'uploadImage' && action !== 'discardImage') afterWrite(data);
   return j;
 }
 
@@ -478,6 +480,12 @@ function reportForm() {
     ${R.mine ? `<button class="btn cancel" id="del-mine" style="margin-top:16px">刪除這週的回報</button>` : ''}
     <footer class="page-foot"><a class="mydata-link" href="#" id="my-hist">我的回報紀錄</a><a class="mydata-link" href="#" id="week-all">本週大家的回報</a>${myDataLinkInline()}</footer>
   </section>`);
+  R.pendingUploads = 0;
+  R.uploadingFields = {};
+  R.uploadStatus = {};
+  R.draftPhotos = new Set();
+  R.submitting = false;
+  ACTIVE_DRAFT_FORM = R;
   drawFields();
   R.dirty = false;
   ['input', 'click'].forEach(ev => $('rform').addEventListener(ev, e => { if (e.target.closest('input,textarea,select,button,label')) R.dirty = true; }));
@@ -539,27 +547,109 @@ function drawFields() {
     d[b.dataset.add].push({ n: '', t: [] }); drawFields();
     const ins = $$(`[data-list="${b.dataset.add}"]`); ins[ins.length - 1].focus();
   });
-  $$('[data-delph]').forEach(b => b.onclick = () => { const url = d[b.dataset.delph].splice(+b.dataset.i, 1)[0]; drawFields(); api('discardImage', { url }).catch(e => toast('清理照片失敗：' + e.message)); });
+  $$('[data-delph]').forEach(b => b.onclick = () => {
+    const url = d[b.dataset.delph].splice(+b.dataset.i, 1)[0];
+    R.dirty = true;
+    drawFields();
+    if (R.draftPhotos && R.draftPhotos.has(url)) {
+      R.draftPhotos.delete(url);
+      api('discardImage', { url }).catch(e => toast('清理照片失敗：' + e.message));
+    }
+  });
   $$('[data-photo]').forEach(inp => inp.onchange = () => uploadPhotos(inp));
+  syncUploadUi(R);
 }
 
-let pendingUploads = 0;
+function syncUploadUi(form) {
+  if (!form || R !== form || !$('rform')) return;
+  (form.project.fields || []).forEach(f => {
+    if (f.type !== 'photo') return;
+    const st = $(`ph-status-${f.id}`);
+    if (st) st.textContent = (form.uploadStatus && form.uploadStatus[f.id]) || '';
+  });
+  const btn = $('submit');
+  if (!btn) return;
+  if (form.submitting) { btn.disabled = true; btn.textContent = '送出中'; }
+  else if (form.pendingUploads > 0) { btn.disabled = true; btn.textContent = '照片上傳中…'; }
+  else { btn.disabled = false; btn.textContent = form.mine ? '儲存修改並發到群組' : '送出回報'; }
+}
+
+function discardDraftPhotos(urls, useBeacon) {
+  const list = [...new Set((urls || []).filter(Boolean))];
+  if (!list.length || DEMO) return;
+  const payloadData = list.length === 1 ? { url: list[0] } : { urls: list };
+  if (useBeacon) {
+    const s = getSession();
+    const body = { action: 'discardImage', ...payloadData };
+    if (s) body.session = s.token;
+    else if (LIFF_OK && window.liff && liff.isLoggedIn()) body.idToken = liff.getIDToken();
+    else return;
+    const payload = JSON.stringify(body);
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon(GAS_URL, new Blob([payload], { type: 'text/plain;charset=utf-8' }))) return;
+    } catch (e) {}
+    try { fetch(GAS_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload }).catch(() => {}); } catch (e) {}
+    return;
+  }
+  api('discardImage', payloadData).catch(() => {});
+}
+
+function cleanupActiveDrafts(useBeacon) {
+  const form = ACTIVE_DRAFT_FORM;
+  if (!form) return;
+  if (!useBeacon) ACTIVE_DRAFT_FORM = null;
+  if (form.submitting) return;
+  const urls = form.draftPhotos ? [...form.draftPhotos] : [];
+  if (form.draftPhotos) form.draftPhotos.clear();
+  if (urls.length) discardDraftPhotos(urls, useBeacon);
+}
+
+function hasUnsavedUploadOrDraft() {
+  return !!(ACTIVE_DRAFT_FORM && R === ACTIVE_DRAFT_FORM && $('rform') &&
+    (ACTIVE_DRAFT_FORM.submitting || ACTIVE_DRAFT_FORM.pendingUploads > 0 || (ACTIVE_DRAFT_FORM.draftPhotos && ACTIVE_DRAFT_FORM.draftPhotos.size > 0)));
+}
+addEventListener('beforeunload', e => {
+  if (hasUnsavedUploadOrDraft()) { e.preventDefault(); e.returnValue = ''; }
+});
+addEventListener('pagehide', e => {
+  if (!e.persisted) cleanupActiveDrafts(true);
+});
+
 async function uploadPhotos(inp) {
   const form = R, fid = inp.dataset.photo, files = Array.from(inp.files || []);
-  pendingUploads++; const submit = $('submit'); if (submit) { submit.disabled = true; submit.textContent = '照片上傳中…'; }
   inp.value = '';
-  const st = $(`ph-status-${fid}`);
-  try { for (const file of files) {
-    if (form.data[fid].length >= MAX_PHOTOS) { toast(`最多 ${MAX_PHOTOS} 張`); break; }
-    st.textContent = '上傳中…';
-    try {
-      const dataUrl = await shrinkImage(file, 1200, 0.82);
-      const url = (await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url;
-      if (R !== form || !$('rform') || form.data[fid].length >= MAX_PHOTOS) { await api('discardImage', { url }); } else form.data[fid].push(url);
-    } catch (e) { toast('上傳失敗：' + e.message); }
-  } } finally {
-    pendingUploads--;
-    if (R === form && $('rform')) { drawFields(); const btn = $('submit'); if (btn && !pendingUploads) { btn.disabled = false; btn.textContent = form.mine ? '儲存修改並發到群組' : '送出回報'; } }
+  if (!form || !files.length || form.submitting) return;
+  form.dirty = true;
+  form.pendingUploads = (form.pendingUploads || 0) + 1;
+  form.uploadingFields = form.uploadingFields || {};
+  form.uploadStatus = form.uploadStatus || {};
+  form.draftPhotos = form.draftPhotos || new Set();
+  form.uploadingFields[fid] = (form.uploadingFields[fid] || 0) + 1;
+  syncUploadUi(form);
+  try {
+    const total = files.length;
+    for (let idx = 0; idx < total; idx++) {
+      if (form !== ACTIVE_DRAFT_FORM || R !== form || !$('rform')) break;
+      if (form.data[fid].length >= MAX_PHOTOS) { toast(`最多 ${MAX_PHOTOS} 張`); break; }
+      form.uploadStatus[fid] = total > 1 ? `上傳中（${idx + 1}/${total}）…` : '上傳中…';
+      syncUploadUi(form);
+      try {
+        const dataUrl = await shrinkImage(files[idx], 1200, 0.82);
+        const url = (await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url;
+        if (form !== ACTIVE_DRAFT_FORM || R !== form || !$('rform') || form.data[fid].length >= MAX_PHOTOS) {
+          discardDraftPhotos([url]);
+        } else {
+          form.data[fid].push(url);
+          form.draftPhotos.add(url);
+          drawFields();
+        }
+      } catch (e) { toast('上傳失敗：' + e.message); }
+    }
+  } finally {
+    form.pendingUploads = Math.max(0, (form.pendingUploads || 1) - 1);
+    form.uploadingFields[fid] = Math.max(0, (form.uploadingFields[fid] || 1) - 1);
+    if (!form.uploadingFields[fid]) form.uploadStatus[fid] = '';
+    if (R === form && $('rform')) drawFields();
   }
 }
 
@@ -594,16 +684,30 @@ function cleanData(p, d) {
 }
 
 async function submitReport() {
-  if (pendingUploads) { toast('請等照片上傳完成'); return; }
-  const p = R.project, btn = $('submit'), label = btn.textContent;
-  const data = cleanData(p, R.data);
+  const form = R;
+  if (!form || form.submitting) return;
+  if (form.pendingUploads > 0) { toast('請等照片上傳完成'); return; }
+  const p = form.project;
+  const data = cleanData(p, form.data);
   const missingInfo = p.fields.filter(f => f.type === 'info' && !data[f.id]).map(f => f.label);
   if (missingInfo.length) { toast(`請填寫${missingInfo.join('、')}`); return; }
-  btn.disabled = true; btn.textContent = '送出中';
+  form.submitting = true;
+  syncUploadUi(form);
   try {
-    const r = await api('submit', { projectId: p.id, week: R.week, data, version: R.mine ? R.mine.version : '' });
-    resultView(r.report, true, r.updated, r);
-  } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = label; }
+    const r = await api('submit', { projectId: p.id, week: form.week, data, version: form.mine ? form.mine.version : '' });
+    form.submitting = false;
+    if (form.draftPhotos) form.draftPhotos.clear();
+    if (ACTIVE_DRAFT_FORM === form) ACTIVE_DRAFT_FORM = null;
+    if (R === form && $('rform')) resultView(r.report, true, r.updated, r);
+  } catch (e) {
+    toast(e.message);
+    form.submitting = false;
+    if (ACTIVE_DRAFT_FORM !== form) {
+      const urls = form.draftPhotos ? [...form.draftPhotos] : [];
+      if (form.draftPhotos) form.draftPhotos.clear();
+      if (urls.length) discardDraftPhotos(urls);
+    } else syncUploadUi(form);
+  }
 }
 
 /** 送出後：蓋章、顯示回報內容、自動在群組貼出回報圖卡 */

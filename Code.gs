@@ -38,6 +38,9 @@ function setup() {
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'remindTick')) {
     ScriptApp.newTrigger('remindTick').timeBased().everyHours(1).create();
   }
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'cleanupTempPhotos')) {
+    ScriptApp.newTrigger('cleanupTempPhotos').timeBased().everyDays(1).create();
+  }
   try { addFirstAdmin(); } catch (e) { Logger.log(e.message); } // 還沒有管理員時，把第一個登入平台的人設為管理員
 }
 
@@ -61,7 +64,7 @@ function doPost(e) {
       case 'weekReports':   requireWeekAccess(user, req.projectId); out = { ok: true, project: publicProject(req.projectId), week: req.week, reports: reportsOf(req.projectId).filter(r => r.week === req.week).map(r => { r.mine = r.userId === user.userId; delete r.userId; delete r.version; return r; }) }; break;
       case 'deleteReport':  out = { ok: true, ...deleteReport(user, req.reportId) }; break;
       case 'uploadImage':   out = { ok: true, url: uploadImage(user, req.data, req.mime) }; break;
-      case 'discardImage':  out = { ok: true, ...discardImage(user, req.url) }; break;
+      case 'discardImage':  out = { ok: true, ...discardImage(user, req.url, req.urls) }; break;
       case 'myData':        out = { ok: true, ...myData(user) }; break;
       case 'deleteMyData':  out = { ok: true, ...deleteMyData(user) }; break;
       // 任何人都能建立項目，成為該項目的負責人；負責人和總管理人才能管理項目
@@ -296,7 +299,8 @@ function requireWeekAccess(user, pid) {
   const p = getProject(pid);
   if (!canManage(user.userId, pid) && (!p.open || memberIds(pid).indexOf(user.userId) < 0)) throw new Error('沒有權限查看這個項目的每週回報');
 }
-function reportVersion(r) { const d = r[RP.EDITED] || r[RP.TIME]; return d instanceof Date ? String(d.getTime()) : ''; }
+function reportVersion(r) { const d = r[RP.EDITED] || r[RP.TIME]; return d instanceof Date ? String(r[RP.ID]) + ':' + d.getTime() : String(r[RP.ID]) + ':legacy'; }
+function nextReportEditTime(r, now) { const d = r[RP.EDITED] || r[RP.TIME]; return new Date(Math.max(now, d instanceof Date ? d.getTime() + 1 : now)); }
 function rowToReport(r) {
   return { version: reportVersion(r), id: String(r[RP.ID]), week: ymdOf(r[RP.WEEK]), userId: String(r[RP.UID]), name: String(r[RP.NAME]),
     time: r[RP.TIME] instanceof Date ? fmt(r[RP.TIME], 'M/d HH:mm') : String(r[RP.TIME] || ''),
@@ -365,21 +369,22 @@ function submit(user, pid, week, data, version) {
     const text = reportText(p, week, prof.name, clean);
     const existing = all.slice(1).find(r => String(r[RP.PID]) === pid && ymdOf(r[RP.WEEK]) === week && String(r[RP.UID]) === user.userId);
     if ((existing ? reportVersion(existing) : '') !== String(version || '')) throw new Error('回報已在其他地方修改，請保留輸入並重新載入確認');
-    validatePhotos(user, clean);
+    const photoFiles = validatePhotos(user, clean);
     ensureMember(pid, user.userId);
     let updated = false, id = '';
     for (let i = 1; i < all.length; i++) {
       if (String(all[i][RP.PID]) === pid && ymdOf(all[i][RP.WEEK]) === week && String(all[i][RP.UID]) === user.userId) {
         id = String(all[i][RP.ID]);
         sh.getRange(i + 1, RP.NAME + 1, 1, 4).setValues([[sheetText(prof.name), user.userId, sheetText(text), JSON.stringify(clean)]]);
-        sh.getRange(i + 1, RP.EDITED + 1).setValue(new Date(Math.max(now.getTime(), Number(reportVersion(existing)) + 1)));
+        sh.getRange(i + 1, RP.EDITED + 1).setValue(nextReportEditTime(existing, now.getTime()));
         updated = true; break;
       }
     }
     if (!updated) {
-      id = 'R' + fmt(now, 'yyMMddHHmmss') + Math.floor(Math.random() * 1000);
+      id = 'R' + Utilities.getUuid().replace(/-/g, '');
       sh.appendRow([id, now, pid, week, sheetText(prof.name), user.userId, sheetText(text), JSON.stringify(clean), now > dueOf(p, week), '']);
     }
+    promotePhotos(photoFiles);
     if (existing) cleanupReportPhotos([existing], clean);
     const reps = reportsOf(pid);
     return { report: reps.filter(r => r.id === id)[0], updated, submitted: reps.filter(r => r.week === week).length, memberCount: memberIds(pid).length };
@@ -426,6 +431,8 @@ function deleteReport(user, id) {
 }
 
 /* ---------- 照片 ---------- */
+const PHOTO_TEMP_PREFIX = '[暫存] ';
+const TEMP_PHOTO_TTL_MS = 2 * 864e5; // 48 小時
 function photoFolder() { const it = DriveApp.getFoldersByName(CONFIG.PHOTO_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(CONFIG.PHOTO_FOLDER); }
 function photoId(url) {
   const m = /^https:\/\/lh3\.googleusercontent\.com\/d\/([A-Za-z0-9_-]+)$/.exec(String(url || ''));
@@ -436,41 +443,138 @@ function photoIds(data) {
   Object.keys(data || {}).forEach(k => { if (Array.isArray(data[k])) data[k].forEach(u => { const id = photoId(u); if (id) ids.push(id); }); });
   return ids;
 }
-function ownedPhoto(id, uid) {
-  const file = DriveApp.getFileById(id), parents = file.getParents();
+function referencedPhotoIds() {
+  const referenced = new Set();
+  rows(SH.REPORTS).forEach(r => photoIds(parseJson(r[RP.DATA], {})).forEach(id => referenced.add(id)));
+  return referenced;
+}
+function photoDesc(user, temp) {
+  const name = str(user && user.displayName, 100).replace(/[\r\n]+/g, ' ');
+  return (temp ? PHOTO_TEMP_PREFIX : '') + '上傳者：' + name + ' (' + String(user.userId) + ')';
+}
+function isTempPhotoDesc(desc) { return String(desc || '').indexOf(PHOTO_TEMP_PREFIX) === 0; }
+function photoOwnerUid(desc) {
+  const m = /^(?:\[暫存\] )?上傳者：[\s\S]* \(([^()\s]+)\)$/.exec(String(desc || ''));
+  return m ? m[1] : '';
+}
+function isPlatformPhotoDesc(desc) { return /^U[0-9a-f]+$/.test(photoOwnerUid(desc)); }
+function trashPhotoFile(file) {
+  if (!file) return;
+  if (typeof file.isTrashed === 'function' && file.isTrashed()) return;
+  try {
+    if (typeof file.setSharing === 'function' && typeof DriveApp !== 'undefined' && DriveApp.Access && DriveApp.Permission) {
+      file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    }
+  } catch (e) {}
+  file.setTrashed(true);
+}
+function ownedPhoto(id, uid, opts) {
+  const file = DriveApp.getFileById(id), parents = file.getParents(), folderId = photoFolder().getId();
   let inFolder = false;
-  while (parents.hasNext()) if (parents.next().getId() === photoFolder().getId()) inFolder = true;
-  if (!inFolder || !String(file.getDescription() || '').endsWith(' (' + uid + ')')) throw new Error('照片不屬於這位使用者');
+  while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true;
+  if (!inFolder || photoOwnerUid(file.getDescription()) !== String(uid)) throw new Error('照片不屬於這位使用者');
+  if (!(opts && opts.allowTrashed) && typeof file.isTrashed === 'function' && file.isTrashed()) throw new Error('照片已失效或已移除，請重新上傳');
   return file;
 }
-function validatePhotos(user, data) { photoIds(data).forEach(id => ownedPhoto(id, user.userId)); }
-function cleanupReportPhotos(removed, replacement) {
-  const removedIds = removed.map(r => String(r[RP.ID]));
-  const retained = photoIds(replacement || {});
-  rows(SH.REPORTS).filter(r => removedIds.indexOf(String(r[RP.ID])) < 0).forEach(r => retained.push(...photoIds(parseJson(r[RP.DATA], {}))));
-  const done = {};
-  removed.forEach(r => photoIds(parseJson(r[RP.DATA], {})).forEach(id => {
-    if (retained.indexOf(id) < 0 && !done[id]) { ownedPhoto(id, String(r[RP.UID])).setTrashed(true); done[id] = true; }
-  }));
-}
-function discardImage(user, url) {
-  return withLock(() => {
-    const id = photoId(url);
-    if (!id) throw new Error('照片網址無效');
-    if (rows(SH.REPORTS).some(r => photoIds(parseJson(r[RP.DATA], {})).indexOf(id) >= 0)) return {};
-    ownedPhoto(id, user.userId).setTrashed(true);
-    return {};
+function validatePhotos(user, data) { return photoIds(data).map(id => ownedPhoto(id, user.userId)); }
+function promotePhotos(files) {
+  (files || []).forEach(file => {
+    const desc = String(file.getDescription() || '');
+    if (isTempPhotoDesc(desc)) file.setDescription(desc.slice(PHOTO_TEMP_PREFIX.length));
   });
 }
+function cleanupReportPhotos(removed, replacement) {
+  const removedIds = removed.map(r => String(r[RP.ID]));
+  const retained = new Set(photoIds(replacement || {}));
+  rows(SH.REPORTS).filter(r => removedIds.indexOf(String(r[RP.ID])) < 0).forEach(r => photoIds(parseJson(r[RP.DATA], {})).forEach(id => retained.add(id)));
+  const done = {};
+  removed.forEach(r => photoIds(parseJson(r[RP.DATA], {})).forEach(id => {
+    if (retained.has(id) || done[id]) return;
+    done[id] = true;
+    try {
+      trashPhotoFile(ownedPhoto(id, String(r[RP.UID]), { allowTrashed: true }));
+    } catch (e) {
+      if (typeof Logger !== 'undefined' && Logger.log) Logger.log('略過照片清理 id=' + id + '：' + e.message);
+    }
+  }));
+}
+function discardImage(user, url, urls) {
+  const list = Array.isArray(urls) ? urls.slice(0, 10) : (url ? [url] : []);
+  if (!list.length) throw new Error('照片網址無效');
+  const ids = list.map(u => {
+    const id = photoId(u);
+    if (!id) throw new Error('照片網址無效');
+    return id;
+  });
+  return withLock(() => {
+    const referenced = referencedPhotoIds();
+    let trashed = 0;
+    ids.forEach(id => {
+      if (referenced.has(id)) return;
+      const file = ownedPhoto(id, user.userId, { allowTrashed: true });
+      if (typeof file.isTrashed === 'function' && file.isTrashed()) return;
+      trashPhotoFile(file);
+      trashed++;
+    });
+    return { trashed };
+  });
+}
+/** 定時清理逾時且未被任何回報引用的暫存照片（移至垃圾桶，不永久刪除；不自動清理既有的非暫存照片）。 */
+function cleanupTempPhotos(maxAgeMs) {
+  const ttl = typeof maxAgeMs === 'number' && maxAgeMs >= 0 ? maxAgeMs : TEMP_PHOTO_TTL_MS;
+  return withLock(() => {
+    const referenced = referencedPhotoIds();
+    const files = photoFolder().getFiles(), cutoff = Date.now() - ttl;
+    let trashed = 0, promoted = 0;
+    while (files.hasNext()) {
+      const file = files.next();
+      if (typeof file.isTrashed === 'function' && file.isTrashed()) continue;
+      const desc = String(file.getDescription() || '');
+      if (!isTempPhotoDesc(desc) || !isPlatformPhotoDesc(desc)) continue;
+      if (referenced.has(file.getId())) {
+        file.setDescription(desc.slice(PHOTO_TEMP_PREFIX.length));
+        promoted++;
+        continue;
+      }
+      if (file.getDateCreated().getTime() < cutoff) {
+        trashPhotoFile(file);
+        trashed++;
+      }
+    }
+    if ((trashed || promoted) && typeof Logger !== 'undefined' && Logger.log) {
+      Logger.log('暫存照片清理：移至垃圾桶 ' + trashed + ' 張，補轉正式 ' + promoted + ' 張');
+    }
+    return { trashed, promoted };
+  });
+}
+function cleanupUserDraftPhotos(uid) {
+  const referenced = referencedPhotoIds();
+  const files = photoFolder().getFiles();
+  let trashed = 0;
+  while (files.hasNext()) {
+    const file = files.next();
+    if (typeof file.isTrashed === 'function' && file.isTrashed()) continue;
+    if (photoOwnerUid(file.getDescription()) === String(uid) && !referenced.has(file.getId())) {
+      trashPhotoFile(file);
+      trashed++;
+    }
+  }
+  return trashed;
+}
 function uploadImage(user, data, mime) {
-  mime = /^image\/(jpeg|png)$/.test(mime) ? mime : 'image/jpeg';
+  if (!/^image\/(jpeg|png)$/.test(mime)) throw new Error('照片格式無效');
   const b64 = String(data || '').replace(/^data:[^,]+,/, '');
   if (!b64) throw new Error('沒有收到照片');
   if (b64.length > 7000000) throw new Error('照片太大，請換一張小一點的');
-  const file = photoFolder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'report-' + fmt(new Date(), 'yyyyMMdd-HHmmss') + '.jpg'));
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); // LINE 圖卡要能讀到
-  file.setDescription('上傳者：' + user.displayName + ' (' + user.userId + ')');
-  return 'https://lh3.googleusercontent.com/d/' + file.getId();
+  const ext = mime === 'image/png' ? '.png' : '.jpg';
+  return withLock(() => {
+    const file = photoFolder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'report-' + fmt(new Date(), 'yyyyMMdd-HHmmss') + ext));
+    try {
+      file.setDescription(photoDesc(user, true));
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return 'https://lh3.googleusercontent.com/d/' + file.getId();
+    } catch (e) { trashPhotoFile(file); throw e; }
+  });
 }
 
 /* ---------- 我的資料 ---------- */
@@ -484,6 +588,7 @@ function deleteMyData(user) {
   return withLock(() => {
     cleanupReportPhotos(rows(SH.REPORTS).filter(r => String(r[RP.UID]) === user.userId));
     const reports = deleteRowsWhere(SH.REPORTS, r => String(r[RP.UID]) === user.userId);
+    cleanupUserDraftPhotos(user.userId);
     deleteRowsWhere(SH.MEMBERS, r => String(r[1]) === user.userId);
     deleteRowsWhere(SH.PEOPLE, r => String(r[0]) === user.userId);
     deleteSessionsOf(user.userId);
@@ -539,6 +644,52 @@ function addFirstAdmin() {
   const s = rows(SESSION_SHEET)[0];
   if (!s) throw new Error('還沒有人登入過平台，請先從 LINE 打開平台一次');
   const uid = String(s[1]), prof = profileOf(uid);
-  adm.appendRow([uid, prof.name || String(s[2]), Session.getEffectiveUser().getEmail()]);
+  adm.appendRow([uid, sheetText(prof.name || String(s[2])), sheetText(Session.getEffectiveUser().getEmail())]);
   Logger.log('已設為管理員：' + (prof.name || s[2]) + ' ' + uid);
+}
+
+/** 管理員在 Apps Script 編輯器手動執行；只記錄重複代碼的列號及公式儲存格位置，不記錄內容。 */
+function auditExistingData() {
+  const sh = sheet(SH.PROJECTS), values = sh.getDataRange().getValues(), seen = {};
+  for (let i = 1; i < values.length; i++) {
+    const id = String(values[i][PJ.ID]);
+    if (!id) continue;
+    if (!seen[id]) seen[id] = [];
+    seen[id].push(i + 1);
+  }
+  Object.keys(seen).forEach(id => { if (seen[id].length > 1) Logger.log('項目代碼重複，列號：' + seen[id].join(', ')); });
+  Object.keys(HEADERS).concat([SESSION_SHEET]).forEach(name => {
+    const target = sheet(name);
+    if (!target) return;
+    const formulas = target.getDataRange().getFormulas();
+    formulas.forEach((row, i) => row.forEach((formula, j) => {
+      if (formula) Logger.log('公式位置：' + name + ' 第 ' + (i + 1) + ' 列，第 ' + (j + 1) + ' 欄');
+    }));
+  });
+}
+
+/** 唯讀盤點照片資料夾中未被任何回報引用的檔案（只列清單，不自動刪除或修改）。 */
+function auditOrphanPhotos() {
+  const referenced = referencedPhotoIds();
+  const files = photoFolder().getFiles();
+  const orphans = [];
+  let total = 0;
+  while (files.hasNext()) {
+    const file = files.next();
+    if (typeof file.isTrashed === 'function' && file.isTrashed()) continue;
+    total++;
+    const id = file.getId();
+    if (referenced.has(id)) continue;
+    const desc = String(file.getDescription() || '');
+    const status = isTempPhotoDesc(desc) && isPlatformPhotoDesc(desc) ? 'temp'
+      : isPlatformPhotoDesc(desc) ? 'legacy_orphan' : 'other';
+    const d = typeof file.getDateCreated === 'function' ? file.getDateCreated() : null;
+    const created = d ? (typeof Utilities !== 'undefined' ? fmt(d, 'yyyy/MM/dd HH:mm') : d.toISOString()) : '';
+    orphans.push({ id, name: String(typeof file.getName === 'function' ? file.getName() : ''), created, status });
+  }
+  if (typeof Logger !== 'undefined' && Logger.log) {
+    Logger.log('照片盤點：資料夾共 ' + total + ' 個檔案，回報引用 ' + referenced.size + ' 張，未引用 ' + orphans.length + ' 個（不自動刪除）');
+    orphans.forEach(o => Logger.log('未引用照片：[' + o.status + '] id=' + o.id + ' 建立=' + o.created));
+  }
+  return { total, referencedCount: referenced.size, orphans };
 }
