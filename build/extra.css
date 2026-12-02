@@ -121,3 +121,67 @@
   /* 最下面的版本號 */
   #app { padding-bottom: 24px !important; }
   .app-ver { max-width: 480px; margin: 0 auto; text-align: center; font-size: 12px; color: var(--ink-2, #8a8a84); padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
+
+/* 共通介面尺度：沿用 IN CHRIST 配色與票券樣式 */
+:root {
+  --color-primary: #2F3343;
+  --color-secondary: #8A6431;
+  --color-danger: #A42F27;
+  --color-neutral: #67645F;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-title: 24px;
+  --shadow-card: 0 2px 5px rgba(47, 51, 67, .05), 0 10px 26px rgba(47, 51, 67, .08);
+}
+.ticket, .rform, .sk-card { box-shadow: var(--shadow-card); }
+button, select, summary, .btn, .back, .add-slot { min-height: 44px; }
+button, select, summary, .btn { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
+select:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #80531e;
+  outline-offset: 3px;
+}
+header.top button:focus-visible, .tour button:focus-visible, .notice button:focus-visible {
+  outline-color: #fff;
+}
+button:disabled { cursor: not-allowed; }
+@media (hover: hover) {
+  .btn.send:not(:disabled):hover, .btn.ink:not(:disabled):hover { filter: brightness(1.15); }
+  .btn.plain:not(:disabled):hover, .add-slot:hover { background: var(--sky-2); border-color: var(--ink-2); }
+  .btn.cancel:not(:disabled):hover { background: #fbecec; }
+}
+button:not(:disabled):active { transform: translateY(1px); }
+.field input, .field textarea, .inp, .li input { transition: border-color .15s, box-shadow .15s; }
+.field input:focus-visible, .field textarea:focus-visible, .inp:focus-visible, .li input:focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #80531e;
+}
+.rform { padding: 22px 18px 10px; }
+.rform .group { padding-top: 18px; }
+.rform .group h2 { font-size: 16px; }
+.li input { min-height: 44px; }
+.tagset button { min-width: 44px; height: 44px; }
+.photos .ph button { width: 44px; height: 44px; top: 0; right: 0; }
+header.top .help { width: 44px; height: 44px; }
+.page-foot { flex-wrap: wrap; column-gap: 18px; }
+.page-foot .mydata-link { min-height: 44px; display: inline-flex; align-items: center; margin-top: 8px; }
+@media (max-width: 420px) {
+  header.top h1 { font-size: clamp(18px, 5.4vw, 24px); letter-spacing: .02em; }
+  .li { gap: 4px; }
+  .tagset { gap: 2px; }
+  .tagset button { min-width: 44px; padding: 0 4px; }
+  .btn-row { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+/* 印章進場不可超出手機視窗，避免造成暫時水平捲動。 */
+@keyframes land { from { transform: rotate(-14deg) scale(.85); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: .9; } }

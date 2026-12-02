@@ -472,11 +472,75 @@
   /* 最下面的版本號 */
   #app { padding-bottom: 24px !important; }
   .app-ver { max-width: 480px; margin: 0 auto; text-align: center; font-size: 12px; color: var(--ink-2, #8a8a84); padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
+
+/* 共通介面尺度：沿用 IN CHRIST 配色與票券樣式 */
+:root {
+  --color-primary: #2F3343;
+  --color-secondary: #8A6431;
+  --color-danger: #A42F27;
+  --color-neutral: #67645F;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-title: 24px;
+  --shadow-card: 0 2px 5px rgba(47, 51, 67, .05), 0 10px 26px rgba(47, 51, 67, .08);
+}
+.ticket, .rform, .sk-card { box-shadow: var(--shadow-card); }
+button, select, summary, .btn, .back, .add-slot { min-height: 44px; }
+button, select, summary, .btn { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
+select:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #80531e;
+  outline-offset: 3px;
+}
+header.top button:focus-visible, .tour button:focus-visible, .notice button:focus-visible {
+  outline-color: #fff;
+}
+button:disabled { cursor: not-allowed; }
+@media (hover: hover) {
+  .btn.send:not(:disabled):hover, .btn.ink:not(:disabled):hover { filter: brightness(1.15); }
+  .btn.plain:not(:disabled):hover, .add-slot:hover { background: var(--sky-2); border-color: var(--ink-2); }
+  .btn.cancel:not(:disabled):hover { background: #fbecec; }
+}
+button:not(:disabled):active { transform: translateY(1px); }
+.field input, .field textarea, .inp, .li input { transition: border-color .15s, box-shadow .15s; }
+.field input:focus-visible, .field textarea:focus-visible, .inp:focus-visible, .li input:focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px #80531e;
+}
+.rform { padding: 22px 18px 10px; }
+.rform .group { padding-top: 18px; }
+.rform .group h2 { font-size: 16px; }
+.li input { min-height: 44px; }
+.tagset button { min-width: 44px; height: 44px; }
+.photos .ph button { width: 44px; height: 44px; top: 0; right: 0; }
+header.top .help { width: 44px; height: 44px; }
+.page-foot { flex-wrap: wrap; column-gap: 18px; }
+.page-foot .mydata-link { min-height: 44px; display: inline-flex; align-items: center; margin-top: 8px; }
+@media (max-width: 420px) {
+  header.top h1 { font-size: clamp(18px, 5.4vw, 24px); letter-spacing: .02em; }
+  .li { gap: 4px; }
+  .tagset { gap: 2px; }
+  .tagset button { min-width: 44px; padding: 0 4px; }
+  .btn-row { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+/* 印章進場不可超出手機視窗，避免造成暫時水平捲動。 */
+@keyframes land { from { transform: rotate(-14deg) scale(.85); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: .9; } }
 </style>
 </head>
 <body>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
-<footer class="app-ver" id="app-ver">全時間工作重點回報 v1.21.1（2026/11/26）</footer>
+<footer class="app-ver" id="app-ver">全時間工作重點回報 v1.21.2（2026/12/02）</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 <script>
@@ -695,7 +759,7 @@ const LIFF_READY = DEMO ? Promise.resolve() : new Promise((ok, bad) => {
   document.head.append(sc);
 }).then(() => liff.init({ liffId: LIFF_ID })).then(() => { LIFF_OK = true; });
 LIFF_READY.catch(() => {});
-/** 是否在 LINE 裡面打開（LINE 程式庫還沒好時先看瀏覽器資訊） */
+/** 是否在 LINE 裏面打開（LINE 程式庫還沒好時先看瀏覽器資訊） */
 const inClient = () => DEMO ? false : LIFF_OK ? liff.isInClient() : /\bLine\//i.test(navigator.userAgent);
 async function closeLine() { await LIFF_READY.catch(() => {}); if (LIFF_OK) liff.closeWindow(); }
 
@@ -791,7 +855,7 @@ async function apiRaw(action, data = {}) {
 }
 
 /* ---------- 加速：先用上次的資料馬上顯示，背景再向後端拿最新的 ----------
-   後端（Google Apps Script）每次要 1～2 秒，所以讀取的結果存在手機裡；
+   後端（Google Apps Script）每次要 1～2 秒，所以讀取的結果存在手機裏；
    打開畫面時先顯示上次的內容，新資料回來若有不同再更新畫面。送出、修改、刪除後清掉暫存。 */
 const READS = new Set(['home', 'project', 'projectStats', 'weekReports', 'myReports', 'myData']);
 const CACHE_KEY = 'report.cache.v1';
@@ -843,7 +907,7 @@ let ME = null;
 async function main() {
   try {
     if (PARAMS.has('install')) return installFlow();
-    // 從 liff.line.me 進來時，參數包在 liff.state 裡：自己先拆開，不用等 LINE 初始化
+    // 從 liff.line.me 進來時，參數包在 liff.state 裏：自己先拆開，不用等 LINE 初始化
     const st = PARAMS.get('liff.state');
     if (st) { const q = st.includes('?') ? st.slice(st.indexOf('?') + 1) : ''; new URLSearchParams(q).forEach((v, k) => PARAMS.set(k, v)); }
     if (!DEMO && !getSession()) {
@@ -1121,7 +1185,7 @@ const photosHtml = (p, rep) => {
   return urls.length ? `<div class="rphotos">${urls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : '';
 };
 
-/** 從群組裡打開的就直接以本人名義貼到那個群組；不是的話用 LINE 的選單選群組 */
+/** 從群組裏打開的就直接以本人名義貼到那個群組；不是的話用 LINE 的選單選群組 */
 async function postReport(p, rep, viaPicker) {
   const note = $('posted');
   const say = t => { if (note) { note.hidden = false; note.textContent = t; } };
@@ -1145,7 +1209,7 @@ async function postReport(p, rep, viaPicker) {
 }
 
 async function pickAndSend(msg, done) {
-  if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return false; }
+  if (DEMO) { toast('預覽模式：正式版會在這裏跳出群組選單'); return false; }
   try { await LIFF_READY; } catch (e) { toast(e.message); return false; }
   if (!liff.isLoggedIn()) { toast('發到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
@@ -1196,9 +1260,9 @@ async function weekAllFlow(pid, wk) {
 /** 回到首頁的「我的回報」 */
 function goHome() { TAB = 'mine'; homeFlow(); }
 
-/** 刪除自己這週的回報：按兩次確認；群組裡已經貼出的圖卡無法收回 */
+/** 刪除自己這週的回報：按兩次確認；群組裏已經貼出的圖卡無法收回 */
 function deleteMine(btn, rep) {
-  armThen(btn, '確定刪除？群組裡的圖卡無法收回，再按一次', async () => {
+  armThen(btn, '確定刪除？群組裏的圖卡無法收回，再按一次', async () => {
     await api('deleteReport', { reportId: rep.id });
     toast(`已刪除 ${weekLabel(rep.week)} 的回報`);
     R.mine = null;
@@ -1319,7 +1383,7 @@ function editProject(p) {
   PD = p ? JSON.parse(JSON.stringify(p)) : { title: '全時間工作重點回報', desc: '每週一中午前，回報上一週（週一～週日）的重點。', start: ymd(mondayOf(new Date())), end: '', remindDay: 0, remindTime: '20:00', dueTime: '12:00', theme: 'youth', fields: DEFAULT_FIELDS() };
   view(`${subbar(isNew ? '返回' : '返回項目', isNew ? '建立回報項目' : '編輯項目')}
     <section class="pv-panel" id="pj-pv-wrap">
-      <div class="pv-label"><span class="tag">預覽</span><small>下面每改一個地方，這裡會跟著更新</small></div>
+      <div class="pv-label"><span class="tag">預覽</span><small>下面每改一個地方，這裏會跟著更新</small></div>
       <div class="pv-tabs" role="tablist"><button type="button" role="tab" data-pv="form" aria-selected="${PV === 'form'}">填寫頁</button><button type="button" role="tab" data-pv="remind" aria-selected="${PV === 'remind'}">群組提醒卡</button></div>
       <div id="pj-pv"></div>
     </section>
@@ -1334,7 +1398,7 @@ function editProject(p) {
       <label class="field"><span>提醒時間</span><input class="inp" type="time" id="pj-rtime" value="${esc(PD.remindTime)}"></label></div>
       <label class="field"><span>截止：該週結束後的週一幾點</span><input class="inp" type="time" id="pj-due" value="${esc(PD.dueTime)}" style="max-width:12em"></label>
       <label class="field"><span>提醒信寄到哪個 Email（選填，多個用逗號分開）</span><input class="inp" type="email" id="pj-email" value="${esc(PD.email || '')}" placeholder="例如 name@gmail.com" autocomplete="email"></label>
-      <p class="help" style="font-size:12px;color:var(--ink-2);margin:0">時間到了會寄 Email，信裡有連結，點一下就能把提醒卡貼到群組。沒填 Email 就寄給總管理人；也可以不等信，隨時打開項目按「發提醒到群組」。</p></div>
+      <p class="help" style="font-size:12px;color:var(--ink-2);margin:0">時間到了會寄 Email，信裏有連結，點一下就能把提醒卡貼到群組。沒填 Email 就寄給總管理人；也可以不等信，隨時打開項目按「發提醒到群組」。</p></div>
     <div class="group"><h2>圖卡色調</h2><div class="tones" role="radiogroup">${Object.entries(THEMES).map(([k, t]) => `<button type="button" role="radio" aria-checked="${PD.theme === k}" data-theme="${k}" style="--sw:${t.btn};--sw2:${t.notch}"><i></i>${t.name}</button>`).join('')}</div></div>
     <div class="group"><h2>回報欄位</h2><p style="font-size:13px;color:var(--ink-2);margin:-4px 0 10px">照順序顯示在填寫頁和群組圖卡上。名單可以設定格數、是否開放填寫者再加一格，和可複選的代號。</p>
       <div id="pj-fields"></div>
@@ -1497,7 +1561,7 @@ function renderWeekTab() {
     <div class="week-bar"><select class="inp" id="swk">${S.weeks.map(w => `<option value="${w}" ${w === wk ? 'selected' : ''}>${weekLabel(w)}${w === S.defaultWeek ? '（本次）' : ''}</option>`).join('')}</select></div>
     <p class="due">截止：<b>${dueLabel(wk, p.dueTime)}</b></p>
     <div class="facts three"><div class="fact"><small>已回報</small><b>${reps.length}</b></div><div class="fact"><small>未回報</small><b>${missing.length}</b></div><div class="fact"><small>逾期</small><b>${late}</b></div></div>
-    <details class="rep" style="margin-top:12px"><summary><span class="nm">提醒卡預覽</span><span class="mt">群組裡看到的樣子</span></summary><div class="body">${remindPreview(p, wk, reps, missing, S.members.length)}</div></details>
+    <details class="rep" style="margin-top:12px"><summary><span class="nm">提醒卡預覽</span><span class="mt">群組裏看到的樣子</span></summary><div class="body">${remindPreview(p, wk, reps, missing, S.members.length)}</div></details>
     <button class="btn send" id="remind" style="margin-top:12px">${missing.length ? `發提醒到群組（${missing.length} 人未交）` : '發提醒到群組'}</button>
     <div class="btn-row"><button class="btn plain" id="copy-link">複製填寫連結</button><button class="btn plain" id="print">列印／存 PDF</button></div>
     ${missing.length ? `<div class="sec-h"><h2>未回報</h2></div><div class="miss">${missing.map(m => `<span>${esc(m.name)}</span>`).join('')}</div>` : (reps.length ? '<p class="posted" style="margin-top:14px">這週全部都回報了。</p>' : '')}
@@ -1508,7 +1572,7 @@ function renderWeekTab() {
   $('swk').onchange = () => { SWEEK = $('swk').value; renderWeekTab(); };
   $('remind').onclick = () => pickAndSend(remindFlex(p, wk, reps, missing, S.members.length), '已把提醒貼到群組');
   $('copy-link').onclick = () => copyText(reportUrl(p.id), '已複製填寫連結');
-  $('print').onclick = () => { $$('details.rep').forEach(d => d.open = true); setTimeout(() => window.print(), 100); if (inClient()) toast('LINE 裡面可能無法列印，可改用電腦或手機瀏覽器開啟平台'); };
+  $('print').onclick = () => { $$('details.rep').forEach(d => d.open = true); setTimeout(() => window.print(), 100); if (inClient()) toast('LINE 裏面可能無法列印，可改用電腦或手機瀏覽器開啟平台'); };
   if ($('copy-all')) $('copy-all').onclick = () => copyText(reps.map(x => reportText(p, x)).join('\n\n'), `已複製 ${reps.length} 則回報`);
   bindRepCards(p, reps, () => openProject(p.id, 'week'));
 }
@@ -1581,11 +1645,11 @@ function personView(uid) {
 function renderMembersTab() {
   const p = S.project;
   const cnt = uid => S.reports.filter(r => r.userId === uid).length;
-  $('ppanel').innerHTML = `<p class="summary">打開填寫連結並回報過一次的人，就會加入這裡；未回報名單以這份成員為準。離開的人可以移除（他的回報紀錄會保留）。</p>
+  $('ppanel').innerHTML = `<p class="summary">打開填寫連結並回報過一次的人，就會加入這裏；未回報名單以這份成員為準。離開的人可以移除（他的回報紀錄會保留）。</p>
     ${S.members.length ? `<ul class="members">${S.members.map(m => `<li><div class="line1"><span class="nm">${esc(m.name)}</span><span class="ph">${cnt(m.userId)} 週</span></div>
       <div class="line2"><span>${Object.entries(m.info || {}).filter(([k, v]) => v && p.fields.some(f => f.type === 'info' && f.label === k)).map(([k, v]) => `${esc(k)}：${esc(v)}`).join('　') || '&nbsp;'}</span>
       <span class="acts"><button data-hist="${esc(m.userId)}">紀錄</button><button class="danger" data-rm="${esc(m.userId)}">移除</button></span></div></li>`).join('')}</ul>`
-      : '<p class="empty">還沒有成員。把填寫連結或提醒卡發到群組，大家回報後就會出現在這裡。</p>'}`;
+      : '<p class="empty">還沒有成員。把填寫連結或提醒卡發到群組，大家回報後就會出現在這裏。</p>'}`;
   $$('[data-hist]').forEach(b => b.onclick = () => personView(b.dataset.hist));
   $$('[data-rm]').forEach(b => b.onclick = () => armThen(b, '確定？', async () => {
     S = await api('removeMember', { projectId: p.id, userId: b.dataset.rm }); toast('已移除'); renderProject();
@@ -1639,7 +1703,7 @@ async function exportXlsx(weeks) {
   } catch (e) { toast('匯出失敗：' + e.message); }
 }
 
-/* ================= 群組裡的圖卡（Flex Message） ================= */
+/* ================= 群組裏的圖卡（Flex Message） ================= */
 const flexInfo = (k, v, t) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
   { type: 'text', text: String(k), color: t.muted, size: 'sm', flex: 0 },
   { type: 'text', text: String(v === '' || v == null ? '—' : v), wrap: true, color: t.ink, size: 'sm', flex: 1, weight: 'bold' } ] });
@@ -1773,7 +1837,7 @@ async function myDataFlow() {
   const d = await api('myData');
   const back = () => { if (R && R.project) reportFlow(R.project.id, R.week); else homeFlow(); };
   if (!d.found) {
-    view(`${subbar('返回', '我的資料')}${ticket({ title: '我的資料' }, `<div class="result-msg"><p>系統裡沒有你的資料。</p><p class="muted">回報一次之後，這裡會顯示你的姓名和記住的資料。</p></div>`)}`);
+    view(`${subbar('返回', '我的資料')}${ticket({ title: '我的資料' }, `<div class="result-msg"><p>系統裏沒有你的資料。</p><p class="muted">回報一次之後，這裏會顯示你的姓名和記住的資料。</p></div>`)}`);
     $('back').onclick = back; return;
   }
   const info = Object.entries(d.info || {});
@@ -1783,7 +1847,7 @@ async function myDataFlow() {
       ${info.map(([k, v], i) => `<label class="field"><span>${esc(k)}</span><input class="inp" data-mdk="${esc(k)}" value="${esc(v)}" maxlength="30"></label>`).join('')}
       <button class="btn send" id="md-save" style="margin-top:4px">儲存</button>
       <p class="muted" style="margin-top:14px">LINE：${esc(d.lineName || '')}・已回報 ${d.reports} 次</p>
-      <p class="muted" style="margin-top:14px">刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裡的圖卡無法收回。</p>
+      <p class="muted" style="margin-top:14px">刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裏的圖卡無法收回。</p>
       <button class="btn cancel" id="md-del" style="margin-top:10px">刪除我的資料</button>
     </div>`)}`);
   $('back').onclick = back;
@@ -1841,9 +1905,9 @@ const TOUR_VERSION = 1;
 const q1 = sel => document.querySelector(sel);
 const TOUR_STEPS = [
   { since: 1, tab: 'mine', target: () => q1('.proj-card') || q1('#panel .empty'), title: '我的回報',
-    text: '進行中的回報項目都在這裡，顯示這次要回報哪一週、截止時間、你交了沒。點一下就能填寫。' },
+    text: '進行中的回報項目都在這裏，顯示這次要回報哪一週、截止時間、你交了沒。點一下就能填寫。' },
   { since: 1, tab: 'mine', target: () => q1('.page-foot .mydata-link:last-child'), title: '我的資料',
-    text: '姓名、專區、校園等資料填一次就記住。想改名字或資料、或刪除自己的資料，都在這裡。' },
+    text: '姓名、專區、校園等資料填一次就記住。想改名字或資料、或刪除自己的資料，都在這裏。' },
   { since: 1, tab: 'admin', target: () => q1('#new-proj'), title: '建立回報項目',
     text: '每個人都能建立持續數週的回報項目，成為負責人：期間、提醒與截止時間、要回報哪些欄位（名單格數、代號）都可以設定。' },
   { since: 1, tab: 'admin', target: () => q1('[data-proj]'), title: '每週提醒與統計',
