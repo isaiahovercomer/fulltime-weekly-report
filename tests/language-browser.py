@@ -24,7 +24,7 @@ def scan(page):
 with sync_playwright() as p:
     browser=p.chromium.launch()
     for locale, expected, text in [('zh-TW','zh-Hant','我的回報'),('en-US','en','My reports'),('ja-JP','en','My reports')]:
-        context=browser.new_context(locale=locale, viewport={'width':390,'height':844})
+        context=browser.new_context(locale=locale, viewport={'width':390,'height':844}, service_workers='block')
         page=context.new_page(); errors=[]
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.route('**/?demo*',safe_demo)
@@ -42,7 +42,7 @@ with sync_playwright() as p:
         assert page.locator('html').get_attribute('lang') == ('en' if expected=='zh-Hant' else 'zh-Hant')
         assert not errors, 'JavaScript exception'
         context.close()
-    context=browser.new_context(locale='en-US',viewport={'width':390,'height':844});page=context.new_page();errors=[]
+    context=browser.new_context(locale='en-US',viewport={'width':390,'height':844}, service_workers='block');page=context.new_page();errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)));page.route('**/?demo*',safe_demo)
     for mode, selector in [('report','#submit'),('first','#f-go'),('done','#post-again'),('admin','[data-ptab="week"]')]:
         page.goto(BASE+'?demo='+mode+'&notour');page.locator(selector).wait_for(); page.wait_for_timeout(600); inspect(page)
@@ -52,6 +52,10 @@ with sync_playwright() as p:
             for tab in ('agg','members','settings'):
                 page.locator('[data-ptab="'+tab+'"]').click();page.wait_for_timeout(100); inspect(page)
                 assert scan(page)==0, 'untranslated '+tab+' interface'
+    page.goto(BASE+'?demo&notour'); page.locator('[data-tab="admin"]').wait_for(); page.locator('[data-tab="admin"]').click()
+    page.locator('#sel-toggle').click(); assert scan(page)==0, 'untranslated project selection'
+    page.goto(BASE+'?demo&notour'); page.locator('#install-link').wait_for(); page.locator('#install-link').click()
+    page.locator('#go-platform').wait_for(); assert scan(page)==0, 'untranslated install instructions'
     page.goto(BASE+'?demo=report&notour'); page.locator('#submit').wait_for()
     for field in page.locator('[data-info]').all(): field.fill('Example')
     if page.locator('[data-add]').count():

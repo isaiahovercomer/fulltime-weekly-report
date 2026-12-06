@@ -546,7 +546,7 @@ html[lang="en"] .stamp { font-size: 13px; letter-spacing: 0; }
 <body>
 <button type="button" id="lang-toggle" class="lang-toggle" aria-label="切換語言 / Switch language">中／EN</button>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
-<footer class="app-ver" id="app-ver">全時間工作重點回報 v1.23.0（2026/12/06）</footer>
+<footer class="app-ver" id="app-ver">全時間工作重點回報 v1.23.1（2026/12/06）</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 <script>
@@ -1665,7 +1665,7 @@ function renderAdminList() {
   [...SELECTED].forEach(id => { if (!list.some(p => p.id === id)) SELECTED.delete(id); });
   $('panel').innerHTML = `${SELECTING ? '' : `<button class="btn send" id="new-proj" style="margin-bottom:8px">＋ ${tr("建立新的回報項目")}</button>
     <p class="caption" style="margin:0 0 16px">${ME.isAdmin ? tr('你是總管理人，可以管理所有人建立的項目。') : tr('每個人都能建立回報項目，成為該項目的負責人。')}</p>`}
-    ${list.length ? `<div class="list-head"><span>${SELECTING ? `${tr("已選 ")}${SELECTED.size} 個` : `${currentLanguage === "en" ? "" : "共 "}${list.length}${tr(" 個項目")}`}</span>
+    ${list.length ? `<div class="list-head"><span>${SELECTING ? `${tr("已選 ")}${SELECTED.size}${currentLanguage === "en" ? "" : " 個"}` : `${currentLanguage === "en" ? "" : "共 "}${list.length}${tr(" 個項目")}`}</span>
       <span class="list-acts">${SELECTING ? `<button class="btn plain small" id="sel-all">${SELECTED.size === list.length ? tr('全不選') : tr('全選')}</button>` : ''}<button class="btn plain small" id="sel-toggle">${SELECTING ? tr('完成') : tr('選取')}</button></span></div>
     <div class="stubs ${SELECTING ? 'selecting' : ''}">${list.map(p => `
       <button class="stub-card proj-card ${p.open ? '' : 'past'}" data-proj="${p.id}" ${SELECTING ? `role="checkbox" aria-checked="${SELECTED.has(p.id)}"` : ''} style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
@@ -2136,13 +2136,13 @@ async function forwardFlow(kind, pid, wk, rid) {
     html = `<pre class="rtext">${esc(reportText(p, rep))}</pre>`;
   } else {
     msg = remindFlex(p, wk, r.reports, [], 0); title = tr('回報提醒');
-    html = `<p>${weekLabel(wk)}・截止 <b>${dueLabel(wk, p.dueTime)}</b></p><p class="muted">目前 ${r.reports.length} 人已回報。</p>`;
+    html = `<p>${weekLabel(wk)}・${tr("截止")} <b>${dueLabel(wk, p.dueTime)}</b></p><p class="muted">${currentLanguage === "en" ? `${r.reports.length} people have reported.` : `目前 ${r.reports.length} 人已回報。`}</p>`;
   }
   document.title = title;
   view(`<section class="solo">
     ${ticket({ ...p, title: `${title}`, desc: `${p.title}・${weekLabel(wk)}` }, `<div class="result-msg"><p style="margin-bottom:10px">${tr("把這張圖卡轉傳給其他群組或朋友，可以一次勾選好幾個。")}</p>${html}</div>`)}
-    <button class="btn send" style="margin-top:18px" id="go">選擇群組或朋友</button>
-    ${inClient() ? `<button class="btn plain" style="margin-top:10px" onclick="closeLine()">回到聊天室</button>` : ''}
+    <button class="btn send" style="margin-top:18px" id="go">${currentLanguage === "en" ? "Choose groups or friends" : "選擇群組或朋友"}</button>
+    ${inClient() ? `<button class="btn plain" style="margin-top:10px" onclick="closeLine()">${tr("回到聊天室")}</button>` : ''}
   </section>`);
   $('go').onclick = async () => { if (await pickAndSend(msg, '已轉傳') && inClient()) closeLine(); };
 }
@@ -2195,7 +2195,9 @@ async function startInstall() {
 }
 function installFlow() {
   document.title = tr('安裝「工作回報」');
-  const steps = isIOS()
+  const steps = currentLanguage === 'en' ? (isIOS()
+    ? `<ol class="install-steps"><li>Open this page in <b>Safari</b></li><li>Tap the Share button <span aria-hidden="true">⬆︎</span></li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap Add in the upper right</li></ol>`
+    : `<ol class="install-steps"><li>Tap Install on home screen above</li><li>If nothing happens, open the browser menu at the top right</li><li>Choose <b>Install app</b> or <b>Add to home screen</b></li></ol>`) : isIOS()
     ? `<ol class="install-steps"><li>用 <b>Safari</b> ${tr("開啟這個頁面")}</li><li>${tr("點下方的「分享」按鈕")} <span aria-hidden="true">⬆︎</span></li><li>${tr("往下滑，點「")}<b>${tr("加入主畫面")}</b>」</li><li>${tr("按右上角「新增」")}</li></ol>`
     : `<ol class="install-steps"><li>${tr("點上面的「安裝到手機桌面」")}</li><li>${tr("如果沒有反應：點瀏覽器右上角「⋮」選單")}</li><li>選「<b>${tr("安裝應用程式")}</b>」或「<b>${tr("加到主畫面")}</b>」</li></ol>`;
   view(`<section class="solo install">
@@ -2243,7 +2245,7 @@ function maybeStartTour() {
   if (seen >= TOUR_VERSION) return;
   markTour();
   const fresh = TOUR_STEPS.filter(s => s.since > seen && (!s.admin || ME.isAdmin));
-  if (fresh.length) notice(`新功能：${fresh.map(s => s.title).join('、')}`, '看介紹', () => startTour(fresh));
+  if (fresh.length) notice(`${currentLanguage === 'en' ? 'New: ' : '新功能：'}${fresh.map(s => tr(s.title)).join(currentLanguage === 'en' ? ', ' : '、')}`, tr('看介紹'), () => startTour(fresh));
 }
 function notice(text, action, fn) {
   const n = $('notice');
