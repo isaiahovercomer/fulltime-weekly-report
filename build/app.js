@@ -381,12 +381,12 @@ async function main() {
     const rid = PARAMS.get('remind') || (DEMO_MODE === 'admin' ? 'P1' : '');
     if (rid) openProject(rid, 'week');
   } catch (e) {
-    view(`<section class="solo">${ticket({ title: '無法開啟' }, `<div class="result-msg"><p>${esc(e.message)}</p><p class="muted">請關閉後從 LINE 重新開啟一次。</p></div>`)}</section>`);
+    view(`<section class="solo">${ticket({ title: t('無法開啟') }, `<div class="result-msg"><p>${esc(e.message)}</p><p class="muted">請${t("關閉")}後從 LINE 重新開啟一次。</p></div>`)}</section>`);
   }
 }
 
-const header = title => `<header class="top"><div class="brand"><img class="logo" src="img/in-christ.svg" alt="IN CHRIST 標誌" width="44" height="44"><h1>${esc(title)}</h1></div><button class="help" id="help" type="button" aria-label="使用教學">?</button></header>
-  ${DEMO ? `<p class="demo-note">預覽模式：目前使用範例資料。</p>` : ''}`;
+const header = title => `<header class="top"><div class="brand"><img class="logo" src="img/in-christ.svg" alt="IN CHRIST 標誌" width="44" height="44"><h1>${esc(title)}</h1></div><button class="help" id="help" type="button" aria-label="${t("使用教學")}">?</button></header>
+  ${DEMO ? `<p class="demo-note">${t("預覽模式：目前使用範例資料。")}</p>` : ''}`;
 const subbar = (label, title) => `<div class="subbar"><button class="back" id="back">‹ ${esc(label)}</button>${title ? `<h1>${esc(title)}</h1>` : '<span></span>'}</div>`;
 
 /* ================= 填寫回報 ================= */
@@ -414,19 +414,19 @@ function nameForm() {
   const p = R.project;
   view(`<section class="solo">
     ${ticket(p, `<div class="result-msg">
-      <p><b>第一次回報，請留下你的姓名</b></p>
-      <p class="muted" style="margin-bottom:14px">只要填這一次，之後打開就直接填回報。回報圖卡上會顯示這個名字。</p>
-      <label class="field"><span>姓名</span><input id="f-name" autocomplete="name" value="${esc(DEMO ? '' : (ME && ME.displayName) || '')}" maxlength="20"></label>
-      <button id="f-go" class="btn send" style="margin-top:6px">下一步：填寫回報</button>
+      <p><b>${t("第一次回報，請留下你的姓名")}</b></p>
+      <p class="muted" style="margin-bottom:14px">${t("只要填這一次，之後打開就直接填回報。回報圖卡上會顯示這個名字。")}</p>
+      <label class="field"><span>${t("姓名")}</span><input id="f-name" autocomplete="name" value="${esc(DEMO ? '' : (ME && ME.displayName) || '')}" maxlength="20"></label>
+      <button id="f-go" class="btn send" style="margin-top:6px">${t("下一步：填寫回報")}</button>
     </div>`)}
   </section>`);
   const btn = $('f-go');
   btn.onclick = async () => {
     const name = $('f-name').value.trim();
-    if (!name) { toast('請填寫姓名'); return; }
-    btn.disabled = true; btn.textContent = '儲存中';
+    if (!name) { toast(t('請填寫姓名')); return; }
+    btn.disabled = true; btn.textContent = t('儲存中');
     try { R.profile = (await api('saveProfile', { name })).profile; reportForm(); }
-    catch (e) { toast(e.message); btn.disabled = false; btn.textContent = '下一步：填寫回報'; }
+    catch (e) { toast(e.message); btn.disabled = false; btn.textContent = t('下一步：填寫回報'); }
   };
 }
 
@@ -465,25 +465,25 @@ function dataFrom(p, src, profile) {
 function reportForm() {
   const p = R.project, t = themeOf(p);
   if (!p.open) {
-    view(`<section class="solo">${ticket(p, `<div class="result-msg"><p>這個回報項目已經停止回報。</p><p class="muted">有問題請聯絡管理員。</p></div>`)}${myDataLink()}</section>`);
+    view(`<section class="solo">${ticket(p, `<div class="result-msg"><p>${t("這個回報項目已經停止回報。")}</p><p class="muted">${t("有問題請聯絡管理員。")}</p></div>`)}${myDataLink()}</section>`);
     return;
   }
   R.data = dataFrom(p, R.mine && R.mine.data, R.profile);
   const hasLastList = R.last && p.fields.some(f => f.type === 'list' && listItems((R.last.data || {})[f.id]).length);
-  view(`${subbar('首頁', '')}${R.canManage ? `<button class="btn plain small" id="manage" style="margin:-6px 0 12px">管理這個項目（每週、彙整、提醒）›</button>` : ''}<section class="solo" style="padding-top:0">
-    <div class="week-bar"><select class="inp" id="wk" aria-label="回報哪一週">${R.weeks.map(w => `<option value="${w.week}" ${w.week === R.week ? 'selected' : ''}>${weekLabel(w.week)}${w.done ? '　✓ 已回報' : ''}</option>`).join('')}</select></div>
-    <p class="due">截止：<b>${dueLabel(R.week, p.dueTime)}</b></p>
-    ${R.mine ? `<p class="note-ok">你已經回報過這一週，修改後再按一次送出即可。</p>` : ''}
+  view(`${subbar(t('首頁'), '')}${R.canManage ? `<button class="btn plain small" id="manage" style="margin:-6px 0 12px">${t("管理這個項目（每週、彙整、提醒）")}›</button>` : ''}<section class="solo" style="padding-top:0">
+    <div class="week-bar"><select class="inp" id="wk" aria-label="${t("回報哪一週")}">${R.weeks.map(w => `<option value="${w.week}" ${w.week === R.week ? 'selected' : ''}>${weekLabel(w.week)}${w.done ? '　✓ 已回報' : ''}</option>`).join('')}</select></div>
+    <p class="due">${t("截止：")}<b>${dueLabel(R.week, p.dueTime)}</b></p>
+    ${R.mine ? `<p class="note-ok">${t("你已經回報過這一週，修改後再按一次送出即可。")}</p>` : ''}
     <form class="rform" id="rform" style="${themeVars(t)}" novalidate>
       <p class="who">【${esc(R.profile.name)}】</p>
       <p class="proj">${esc(p.title)}・${weekLabel(R.week)}</p>
       ${p.desc ? `<p class="proj" style="margin-top:-8px">${esc(p.desc)}</p>` : ''}
-      ${hasLastList && !R.mine ? `<button type="button" class="btn plain small carry" id="carry">帶入上週（${weekLabel(R.last.week)}）的名單</button>` : ''}
+      ${hasLastList && !R.mine ? `<button type="button" class="btn plain small carry" id="carry">${t("帶入上週（")}${weekLabel(R.last.week)}${t("）的名單")}</button>` : ''}
       <div id="fields"></div>
     </form>
-    <div class="dock"><div class="inner"><button class="btn send" id="submit">${R.mine ? '儲存修改並發到群組' : '送出回報'}</button></div></div>
-    ${R.mine ? `<button class="btn cancel" id="del-mine" style="margin-top:16px">刪除這週的回報</button>` : ''}
-    <footer class="page-foot"><a class="mydata-link" href="#" id="my-hist">我的回報紀錄</a><a class="mydata-link" href="#" id="week-all">本週大家的回報</a>${myDataLinkInline()}</footer>
+    <div class="dock"><div class="inner"><button class="btn send" id="submit">${R.mine ? t('儲存修改並發到群組') : t('送出回報')}</button></div></div>
+    ${R.mine ? `<button class="btn cancel" id="del-mine" style="margin-top:16px">${t("刪除這週的回報")}</button>` : ''}
+    <footer class="page-foot"><a class="mydata-link" href="#" id="my-hist">${t("我的回報紀錄")}</a><a class="mydata-link" href="#" id="week-all">${t("本週大家的回報")}</a>${myDataLinkInline()}</footer>
   </section>`);
   drawFields();
   R.dirty = false;
@@ -494,7 +494,7 @@ function reportForm() {
   $('wk').onchange = () => reportFlow(p.id, $('wk').value);
   if ($('carry')) $('carry').onclick = () => {
     p.fields.forEach(f => { if (f.type === 'list' && listItems(R.last.data[f.id]).length) R.data[f.id] = padList(f, R.last.data[f.id]); });
-    drawFields(); toast('已帶入上週的名單，有變動再修改');
+    drawFields(); toast(t('已帶入上週的名單，有變動再修改'));
   };
   $('submit').onclick = submitReport;
   $('my-hist').onclick = e => { e.preventDefault(); historyFlow(p.id); };
@@ -508,7 +508,7 @@ function drawFields() {
   if (infos.length) {
     html += `<div class="group"><div class="info-row" style="${infos.length === 1 ? 'grid-template-columns:1fr' : ''}">${infos.map(f =>
       `<label class="field"><span>${esc(f.label)}</span><input class="inp" data-info="${f.id}" value="${esc(d[f.id])}" maxlength="30"></label>`).join('')}</div>
-      <p class="remember">這些會記住，下次自動帶入，也可以隨時改。</p></div>`;
+      <p class="remember">${t("這些會記住，下次自動帶入，也可以隨時改。")}</p></div>`;
   }
   p.fields.forEach(f => {
     if (f.type === 'info') return;
@@ -517,16 +517,16 @@ function drawFields() {
     } else if (f.type === 'list') {
       const tags = f.tags || [];
       html += `<div class="group"><h2>${esc(f.label)}<small>${listItems(d[f.id]).length} 人</small></h2>
-        ${tags.length ? `<p class="legend">${tags.map(esc).join('／')}（可複選）</p>` : ''}
+        ${tags.length ? `<p class="legend">${tags.map(esc).join('／')}${t("（可複選）")}</p>` : ''}
         ${d[f.id].map((x, i) => `<div class="li"><span class="no">${i + 1}.</span><input data-list="${f.id}" data-i="${i}" value="${esc(x.n)}" maxlength="20" aria-label="${esc(f.label)} 第 ${i + 1} 位">
           ${tags.length ? `<span class="tagset">${tags.map(tg => `<button type="button" data-tag="${f.id}" data-i="${i}" data-t="${esc(tg)}" aria-pressed="${(x.t || []).includes(tg)}" title="${esc(tg)}">${esc(tagCode(tg))}</button>`).join('')}</span>` : '<span></span>'}</div>`).join('')}
-        ${canAdd(f) ? `<button type="button" class="add-slot" data-add="${f.id}">＋ 再加一格</button>` : ''}</div>`;
+        ${canAdd(f) ? `<button type="button" class="add-slot" data-add="${f.id}">＋ ${t("再加一格")}</button>` : ''}</div>`;
     } else if (f.type === 'text') {
       html += `<div class="group"><label class="field"><span style="font-weight:700;color:var(--ink);font-size:15px">${esc(f.label)}</span><textarea class="inp" data-text="${f.id}" maxlength="1000" rows="4">${esc(d[f.id])}</textarea></label></div>`;
     } else if (f.type === 'photo') {
-      html += `<div class="group"><h2>${esc(f.label)}<small>最多 ${MAX_PHOTOS} 張</small></h2>
-        <div class="photos">${d[f.id].map((u, i) => `<div class="ph"><img src="${esc(u)}" alt=""><button type="button" data-delph="${f.id}" data-i="${i}" aria-label="移除照片">×</button></div>`).join('')}</div>
-        ${d[f.id].length < MAX_PHOTOS ? `<label class="btn plain small" style="cursor:pointer">上傳照片<input type="file" accept="image/*" multiple data-photo="${f.id}" hidden></label> <span class="legend" id="ph-status-${f.id}"></span>` : ''}</div>`;
+      html += `<div class="group"><h2>${esc(f.label)}<small>${t("最多 ")}${MAX_PHOTOS}${t(" 張")}</small></h2>
+        <div class="photos">${d[f.id].map((u, i) => `<div class="ph"><img src="${esc(u)}" alt=""><button type="button" data-delph="${f.id}" data-i="${i}" aria-label="${t("移除照片")}">×</button></div>`).join('')}</div>
+        ${d[f.id].length < MAX_PHOTOS ? `<label class="btn plain small" style="cursor:pointer">${t("上傳照片")}<input type="file" accept="image/*" multiple data-photo="${f.id}" hidden></label> <span class="legend" id="ph-status-${f.id}"></span>` : ''}</div>`;
     }
   });
   $('fields').innerHTML = html;
@@ -555,8 +555,8 @@ async function uploadPhotos(inp) {
   inp.value = '';
   const st = $(`ph-status-${fid}`);
   for (const file of files) {
-    if (R.data[fid].length >= MAX_PHOTOS) { toast(`最多 ${MAX_PHOTOS} 張`); break; }
-    st.textContent = '上傳中…';
+    if (R.data[fid].length >= MAX_PHOTOS) { toast(`${t("最多 ")}${MAX_PHOTOS}${t(" 張")}`); break; }
+    st.textContent = t('上傳中…');
     try {
       const dataUrl = await shrinkImage(file, 1200, 0.82);
       R.data[fid].push((await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url);
@@ -599,8 +599,8 @@ async function submitReport() {
   const p = R.project, btn = $('submit'), label = btn.textContent;
   const data = cleanData(p, R.data);
   const missingInfo = p.fields.filter(f => f.type === 'info' && !data[f.id]).map(f => f.label);
-  if (missingInfo.length) { toast(`請填寫${missingInfo.join('、')}`); return; }
-  btn.disabled = true; btn.textContent = '送出中';
+  if (missingInfo.length) { toast(`${t("請填寫")}${missingInfo.join('、')}`); return; }
+  btn.disabled = true; btn.textContent = t('送出中');
   try {
     const r = await api('submit', { projectId: p.id, week: R.week, data });
     resultView(r.report, true, r.updated, r);
@@ -610,28 +610,28 @@ async function submitReport() {
 /** 送出後：蓋章、顯示回報內容、自動在群組貼出回報圖卡 */
 function resultView(rep, justSent, updated, extra = {}) {
   const p = R.project;
-  view(`${subbar('首頁', '')}<section class="solo" style="padding-top:8px">
+  view(`${subbar(t('首頁'), '')}<section class="solo" style="padding-top:8px">
     ${ticket({ ...p, desc: '' }, `<div class="result-msg">
-      <p>${esc(rep.name)}，${weekLabel(rep.week)} ${updated ? '的回報已更新' : justSent ? '回報完成' : '已經回報了'}。</p>
-      ${extra.memberCount ? `<p class="muted">這週已有 ${extra.submitted}／${extra.memberCount} 人回報。</p>` : ''}
+      <p>${esc(rep.name)}，${weekLabel(rep.week)} ${updated ? t('的回報已更新') : justSent ? t('回報完成') : t('已經回報了')}。</p>
+      ${extra.memberCount ? `<p class="muted">${t("這週已有 ")}${extra.submitted}／${extra.memberCount}${t(" 人回報。")}</p>` : ''}
       <p class="posted" id="posted" hidden></p>
-      <details class="rep" style="margin-top:12px;padding:10px 0 0;background:none" open><summary><span class="nm">回報內容</span></summary><div class="body"><pre class="rtext">${esc(reportText(p, rep))}</pre>${photosHtml(p, rep)}</div></details>
-    </div>`, `<div class="stamp land" aria-hidden="true">已回報</div>`)}
-    <button class="btn send" style="margin-top:18px" id="post-again">發到群組</button>
-    <div class="btn-row"><button class="btn plain" id="copy">複製成文字</button><button class="btn plain" id="edit">修改回報</button></div>
-    ${inClient() ? `<button class="btn plain" style="margin-top:10px" onclick="closeLine()">回到聊天室</button>` : ''}
-    <button class="btn cancel" id="del-mine" style="margin-top:10px">刪除這週的回報</button>
-    <footer class="page-foot"><a class="mydata-link" href="#" id="my-hist">我的回報紀錄</a><a class="mydata-link" href="#" id="week-all">本週大家的回報</a></footer>
+      <details class="rep" style="margin-top:12px;padding:10px 0 0;background:none" open><summary><span class="nm">${t("回報內容")}</span></summary><div class="body"><pre class="rtext">${esc(reportText(p, rep))}</pre>${photosHtml(p, rep)}</div></details>
+    </div>`, `<div class="stamp land" aria-hidden="true">${t("已回報")}</div>`)}
+    <button class="btn send" style="margin-top:18px" id="post-again">${t("發到群組")}</button>
+    <div class="btn-row"><button class="btn plain" id="copy">${t("複製成文字")}</button><button class="btn plain" id="edit">${t("修改回報")}</button></div>
+    ${inClient() ? `<button class="btn plain" style="margin-top:10px" onclick="closeLine()">${t("回到聊天室")}</button>` : ''}
+    <button class="btn cancel" id="del-mine" style="margin-top:10px">${t("刪除這週的回報")}</button>
+    <footer class="page-foot"><a class="mydata-link" href="#" id="my-hist">${t("我的回報紀錄")}</a><a class="mydata-link" href="#" id="week-all">${t("本週大家的回報")}</a></footer>
   </section>`);
   $('back').onclick = goHome;
   $('del-mine').onclick = () => deleteMine($('del-mine'), rep);
-  $('copy').onclick = () => copyText(reportText(p, rep), '已複製，可以貼到任何地方');
+  $('copy').onclick = () => copyText(reportText(p, rep), t('已複製，可以貼到任何地方'));
   $('edit').onclick = () => { R.mine = rep; R.week = rep.week; reportForm(); };
   $('my-hist').onclick = e => { e.preventDefault(); historyFlow(p.id); };
   $('week-all').onclick = e => { e.preventDefault(); weekAllFlow(p.id, rep.week); };
   const again = $('post-again');
-  again.onclick = async () => { again.disabled = true; const ok = await postReport(p, rep, true); again.disabled = false; if (ok) again.textContent = '再發一次到群組'; };
-  if (justSent) postReport(p, rep, false).then(ok => { if (ok) again.textContent = '再發一次到群組'; });
+  again.onclick = async () => { again.disabled = true; const ok = await postReport(p, rep, true); again.disabled = false; if (ok) again.textContent = t('再發一次到群組'); };
+  if (justSent) postReport(p, rep, false).then(ok => { if (ok) again.textContent = t('再發一次到群組'); });
 }
 
 const photosHtml = (p, rep) => {
@@ -656,14 +656,14 @@ async function postReport(p, rep, viaPicker) {
       }
       await liff.sendMessages([msg]);
       say('已在群組貼出你的回報'); return true;
-    } catch (e) { say(`沒有貼到群組（${e.message}），可以按下面「發到群組」再試一次。`); return false; }
+    } catch (e) { say(`沒有貼到群組（${e.message}），可以按下面「${t("發到群組")}」再試一次。`); return false; }
   }
   if (!viaPicker) { say('按「發到群組」選擇要貼到哪個群組。'); return false; }
   return pickAndSend(msg, '已發到群組');
 }
 
 async function pickAndSend(msg, done) {
-  if (DEMO) { toast('預覽模式：正式版會在這裏跳出群組選單'); return false; }
+  if (DEMO) { toast(t('預覽模式：正式版會在這裏跳出群組選單')); return false; }
   try { await LIFF_READY; } catch (e) { toast(e.message); return false; }
   if (!liff.isLoggedIn()) { toast('發到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
@@ -680,9 +680,9 @@ async function historyFlow(pid) {
   const r = await apiCached('myReports', { projectId: pid }, () => { if (stillHere(nav)) historyFlow(pid); });
   if (NAV !== start) return;
   const p = r.project;
-  view(`${subbar('返回', '我的回報紀錄')}
+  view(`${subbar(t('返回'), t('我的回報紀錄'))}
     <p class="summary">${esc(p.title)}・共 ${r.reports.length} 週</p>
-    ${r.reports.length ? r.reports.map((x, i) => repCard(p, x, i === 0, true)).join('') : '<p class="empty">還沒有回報紀錄。</p>'}`);
+    ${r.reports.length ? r.reports.map((x, i) => repCard(p, x, i === 0, true)).join('') : tHTML('<p class="empty">還沒有回報紀錄。</p>')}`);
   nav = NAV;
   $('back').onclick = () => reportFlow(pid, R && R.week);
   bindRepCards(p, r.reports, () => historyFlow(pid));
@@ -698,15 +698,15 @@ async function weekAllFlow(pid, wk) {
   MANAGING = false;
   const reps = r.reports.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hant'));
   const ms = metricsOf(p).filter(m => m.key !== '_n');
-  view(`${subbar('填寫我的回報', '')}
-    <h1 class="form-title" style="margin-top:0">${weekLabel(wk)} 大家的回報</h1>
-    <p class="summary">${esc(p.title)}・${reps.length} 人已回報</p>
-    ${reps.length && ms.length ? `<div class="sec-h" style="margin-top:6px"><h2>這週合計</h2></div>
+  view(`${subbar(t('填寫我的回報'), '')}
+    <h1 class="form-title" style="margin-top:0">${weekLabel(wk)} ${t("大家的回報")}</h1>
+    <p class="summary">${esc(p.title)}・${reps.length} ${t("人已回報")}</p>
+    ${reps.length && ms.length ? `<div class="sec-h" style="margin-top:6px"><h2>${t("這週合計")}</h2></div>
       <div class="stat" style="margin-bottom:6px">${ms.map(m => `<div class="metric"><span>${esc(m.label)}</span><span class="v">${sumOf(m, reps)}</span></div>`).join('')}</div>` : ''}
-    <div class="sec-h"><h2>每個人的回報</h2>${reps.length ? '<button class="btn plain small" id="copy-all">全部複製</button>' : ''}</div>
-    ${reps.length ? reps.map(x => repCard(p, x, false, false)).join('') : '<p class="empty">這週還沒有人回報。</p>'}`);
+    <div class="sec-h"><h2>${t("每個人的回報")}</h2>${reps.length ? tHTML('<button class="btn plain small" id="copy-all">全部複製</button>') : ''}</div>
+    ${reps.length ? reps.map(x => repCard(p, x, false, false)).join('') : tHTML('<p class="empty">這週還沒有人回報。</p>')}`);
   nav = NAV;
-  if ($('copy-all')) $('copy-all').onclick = () => copyText(reps.map(x => reportText(p, x)).join('\n\n'), `已複製 ${reps.length} 則回報`);
+  if ($('copy-all')) $('copy-all').onclick = () => copyText(reps.map(x => reportText(p, x)).join('\n\n'), `${t("已複製")} ${reps.length} ${t("則回報")}`);
   $('back').onclick = () => reportFlow(pid, wk);
   bindRepCards(p, reps, () => weekAllFlow(pid, wk));
 }
@@ -716,9 +716,9 @@ function goHome() { TAB = 'mine'; homeFlow(); }
 
 /** 刪除自己這週的回報：按兩次確認；群組裏已經貼出的圖卡無法收回 */
 function deleteMine(btn, rep) {
-  armThen(btn, '確定刪除？群組裏的圖卡無法收回，再按一次', async () => {
+  armThen(btn, t('確定刪除？群組裏的圖卡無法收回，再按一次'), async () => {
     await api('deleteReport', { reportId: rep.id });
-    toast(`已刪除 ${weekLabel(rep.week)} 的回報`);
+    toast(`${t("已刪除")} ${weekLabel(rep.week)} 的回報`);
     R.mine = null;
     reportFlow(R.project.id, rep.week);
   });
@@ -729,17 +729,17 @@ const canDelete = x => ME && (x.userId === ME.userId || ME.isAdmin || MANAGING);
 /** 一則回報（可展開）；自己的回報或管理員可以刪除 */
 function repCard(p, x, open, showWeek) {
   return `<details class="rep" ${open ? 'open' : ''}>
-    <summary><span class="nm">${showWeek ? weekLabel(x.week) : esc(x.name)}${x.late ? '<span class="late">逾期</span>' : ''}</span><span class="mt">${esc(x.time || '')}</span></summary>
+    <summary><span class="nm">${showWeek ? weekLabel(x.week) : esc(x.name)}${x.late ? tHTML('<span class="late">逾期</span>') : ''}</span><span class="mt">${esc(x.time || '')}</span></summary>
     <div class="body"><pre class="rtext">${esc(reportText(p, x))}</pre>${photosHtml(p, x)}
-      <div class="rep-acts"><button class="btn plain small" data-copy="${esc(x.id)}">複製文字</button>${canDelete(x) ? `<button class="btn cancel small" data-delrep="${esc(x.id)}">刪除</button>` : ''}</div></div>
+      <div class="rep-acts"><button class="btn plain small" data-copy="${esc(x.id)}">${t("複製文字")}</button>${canDelete(x) ? `<button class="btn cancel small" data-delrep="${esc(x.id)}">${t("刪除")}</button>` : ''}</div></div>
   </details>`;
 }
 function bindRepCards(p, list, after) {
-  $$('[data-copy]').forEach(b => b.onclick = () => { const x = list.find(y => y.id === b.dataset.copy); copyText(reportText(p, x), '已複製'); });
-  $$('[data-delrep]').forEach(b => b.onclick = () => armThen(b, '確定刪除？', async () => {
+  $$('[data-copy]').forEach(b => b.onclick = () => { const x = list.find(y => y.id === b.dataset.copy); copyText(reportText(p, x), t('已複製')); });
+  $$('[data-delrep]').forEach(b => b.onclick = () => armThen(b, t('確定刪除？'), async () => {
     const x = list.find(y => y.id === b.dataset.delrep);
     await api('deleteReport', { reportId: x.id });
-    toast(`已刪除 ${x.name} ${weekLabel(x.week)} 的回報`);
+    toast(`${t("已刪除")} ${x.name} ${weekLabel(x.week)} 的回報`);
     if (after) after(x); else b.closest('details').remove();
   }));
 }
@@ -752,7 +752,7 @@ function loadMe(onFresh) {
 }
 async function homeFlow() {
   if (CACHE[ckey('home', {})] === undefined) view(skeleton('home'));
-  document.title = '全時間工作重點回報';
+  document.title = t('全時間工作重點回報');
   let nav; const start = NAV;
   await loadMe(() => { if (stillHere(nav) && !TOUR) { renderHome(); nav = NAV; } });
   if (NAV !== start) return;
@@ -765,13 +765,13 @@ async function homeFlow() {
 
 function renderHome() {
   MANAGING = false;
-  view(`${header('全時間工作重點回報')}
+  view(`${header(t('全時間工作重點回報'))}
     <nav class="tabs" role="tablist">
-      <button role="tab" aria-selected="${TAB === 'mine'}" data-tab="mine">我的回報</button>
-      <button role="tab" aria-selected="${TAB === 'admin'}" data-tab="admin">${ME.isAdmin ? '管理全部項目' : '我負責的項目'}<span class="n">${PROJECTS.filter(p => p.canManage).length}</span></button>
+      <button role="tab" aria-selected="${TAB === 'mine'}" data-tab="mine">${t("我的回報")}</button>
+      <button role="tab" aria-selected="${TAB === 'admin'}" data-tab="admin">${ME.isAdmin ? t('管理全部項目') : t('我負責的項目')}<span class="n">${PROJECTS.filter(p => p.canManage).length}</span></button>
     </nav>
     <div id="panel"></div>
-    <footer class="page-foot">${isStandalone() ? '' : '<a class="mydata-link" href="#" id="install-link">安裝到手機桌面</a>'}${myDataLinkInline()}</footer>`);
+    <footer class="page-foot">${isStandalone() ? '' : tHTML('<a class="mydata-link" href="#" id="install-link">安裝到手機桌面</a>')}${myDataLinkInline()}</footer>`);
   $$('[data-tab]').forEach(b => b.onclick = () => { TAB = b.dataset.tab; SELECTING = false; SELECTED.clear(); renderHome(); });
   $('help').onclick = () => startTour(TOUR_STEPS);
   if ($('install-link')) $('install-link').onclick = e => { e.preventDefault(); startInstall(); };
@@ -783,11 +783,11 @@ function renderMine() {
   $('panel').innerHTML = list.length ? `<div class="stubs">${list.map(p => `
     <button class="stub-card proj-card" data-open="${p.id}" style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
       <div class="info"><div class="t">${esc(p.title)}</div>
-        <div class="d">${weekLabel(p.defaultWeek)}・截止 <b>${dueLabel(p.defaultWeek, p.dueTime)}</b>${p.owner ? `・負責人 ${esc(p.owner)}` : ''}</div>
-        ${p.mineDone ? '<span class="pill ok">已回報</span>' : '<span class="pill todo">還沒回報</span>'}${p.canManage ? ` <span class="pill manage" data-manage="${p.id}" role="button" tabindex="0">管理 ›</span>` : ''}</div>
-      <div class="count"><b>${p.submitted}</b><small>／${p.memberCount} 人已交</small></div>
+        <div class="d">${weekLabel(p.defaultWeek)}・${t("截止")} <b>${dueLabel(p.defaultWeek, p.dueTime)}</b>${p.owner ? `・${t("負責人")} ${esc(p.owner)}` : ''}</div>
+        ${p.mineDone ? tHTML('<span class="pill ok">已回報</span>') : tHTML('<span class="pill todo">還沒回報</span>')}${p.canManage ? ` <span class="pill manage" data-manage="${p.id}" role="button" tabindex="0">${t("管理")} ›</span>` : ''}</div>
+      <div class="count"><b>${p.submitted}</b><small>／${p.memberCount} ${t("人已交")}</small></div>
     </button>`).join('')}</div>`
-    : `<div class="empty"><p>目前沒有進行中的回報項目。</p><p class="muted">項目負責人會在群組貼出提醒，點提醒就能填寫。也可以到「我負責的項目」自己建立一個。</p></div>`;
+    : `<div class="empty"><p>${t("目前沒有進行中的回報項目。")}</p><p class="muted">${t("項目負責人會在群組貼出提醒，點提醒就能填寫。也可以到「我負責的項目」自己建立一個。")}</p></div>`;
   $$('[data-open]').forEach(b => b.onclick = e => { const m = e.target.closest('[data-manage]'); m ? openProject(m.dataset.manage, 'week') : reportFlow(b.dataset.open); });
 }
 
@@ -797,20 +797,20 @@ const SELECTED = new Set();
 function renderAdminList() {
   const list = PROJECTS.filter(p => p.canManage);
   [...SELECTED].forEach(id => { if (!list.some(p => p.id === id)) SELECTED.delete(id); });
-  $('panel').innerHTML = `${SELECTING ? '' : `<button class="btn send" id="new-proj" style="margin-bottom:8px">＋ 建立新的回報項目</button>
-    <p class="caption" style="margin:0 0 16px">${ME.isAdmin ? '你是總管理人，可以管理所有人建立的項目。' : '每個人都能建立回報項目，成為該項目的負責人。'}</p>`}
-    ${list.length ? `<div class="list-head"><span>${SELECTING ? `已選 ${SELECTED.size} 個` : `共 ${list.length} 個項目`}</span>
-      <span class="list-acts">${SELECTING ? `<button class="btn plain small" id="sel-all">${SELECTED.size === list.length ? '全不選' : '全選'}</button>` : ''}<button class="btn plain small" id="sel-toggle">${SELECTING ? '完成' : '選取'}</button></span></div>
+  $('panel').innerHTML = `${SELECTING ? '' : `<button class="btn send" id="new-proj" style="margin-bottom:8px">＋ ${t("建立新的回報項目")}</button>
+    <p class="caption" style="margin:0 0 16px">${ME.isAdmin ? t('你是總管理人，可以管理所有人建立的項目。') : t('每個人都能建立回報項目，成為該項目的負責人。')}</p>`}
+    ${list.length ? `<div class="list-head"><span>${SELECTING ? `${t("已選 ")}${SELECTED.size} 個` : `共 ${list.length}${t(" 個項目")}`}</span>
+      <span class="list-acts">${SELECTING ? `<button class="btn plain small" id="sel-all">${SELECTED.size === list.length ? t('全不選') : t('全選')}</button>` : ''}<button class="btn plain small" id="sel-toggle">${SELECTING ? t('完成') : t('選取')}</button></span></div>
     <div class="stubs ${SELECTING ? 'selecting' : ''}">${list.map(p => `
       <button class="stub-card proj-card ${p.open ? '' : 'past'}" data-proj="${p.id}" ${SELECTING ? `role="checkbox" aria-checked="${SELECTED.has(p.id)}"` : ''} style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
         <div class="info">${SELECTING ? '<span class="check" aria-hidden="true"></span>' : ''}<div class="t">${esc(p.title)}</div>
-          <div class="d">每週${REMIND_DAYS[p.remindDay] ? REMIND_DAYS[p.remindDay].slice(1) : '日'} ${esc(p.remindTime)} 提醒・週一 ${esc(p.dueTime)} 截止${ME.isAdmin && p.owner ? `<br>負責人 ${esc(p.owner)}` : ''}</div>
-          ${p.open ? `<span class="pill ok">回報中</span>` : '<span class="pill off">已停止</span>'}</div>
+          <div class="d">${t("每週")}${REMIND_DAYS[p.remindDay] ? REMIND_DAYS[p.remindDay].slice(1) : '日'} ${esc(p.remindTime)} ${t("提醒")}・${t("週一")} ${esc(p.dueTime)} ${t("截止")}${ME.isAdmin && p.owner ? `<br>${t("負責人")} ${esc(p.owner)}` : ''}</div>
+          ${p.open ? `<span class="pill ok">${t("回報中")}</span>` : tHTML('<span class="pill off">已停止</span>')}</div>
         <div class="count"><b>${p.submitted}</b><small>／${p.memberCount}<br>${weekLabel(p.defaultWeek)}</small></div>
       </button>`).join('')}</div>
-    ${SELECTING ? `<p class="caption">刪除項目會連同它所有的回報紀錄一起刪除，無法復原。只想暫停請進項目的「設定」按「停止回報」。</p>
-      <div class="dock"><div class="inner"><button class="btn danger-fill" id="del-sel" ${SELECTED.size ? '' : 'disabled'}>刪除所選項目${SELECTED.size ? `（${SELECTED.size}）` : ''}</button></div></div>` : ''}`
-    : '<p class="empty">你還沒有負責的回報項目，按上面的按鈕建立第一個。</p>'}`;
+    ${SELECTING ? `<p class="caption">${t("刪除項目會連同它所有的回報紀錄一起刪除，無法復原。只想暫停請進項目的「設定」按「停止回報」。")}</p>
+      <div class="dock"><div class="inner"><button class="btn danger-fill" id="del-sel" ${SELECTED.size ? '' : 'disabled'}>${t("刪除所選項目")}${SELECTED.size ? `（${SELECTED.size}）` : ''}</button></div></div>` : ''}`
+    : tHTML('<p class="empty">你還沒有負責的回報項目，按上面的按鈕建立第一個。</p>')}`;
   if ($('new-proj')) $('new-proj').onclick = () => editProject(null);
   if ($('sel-toggle')) $('sel-toggle').onclick = () => { SELECTING = !SELECTING; SELECTED.clear(); renderAdminList(); };
   if ($('sel-all')) $('sel-all').onclick = () => { if (SELECTED.size === list.length) SELECTED.clear(); else list.forEach(p => SELECTED.add(p.id)); renderAdminList(); };
@@ -818,14 +818,14 @@ function renderAdminList() {
     if (!SELECTING) return openProject(b.dataset.proj, 'week');
     const id = b.dataset.proj; SELECTED.has(id) ? SELECTED.delete(id) : SELECTED.add(id); renderAdminList();
   });
-  if ($('del-sel')) $('del-sel').onclick = () => armThen($('del-sel'), `確定刪除 ${SELECTED.size} 個項目和所有回報？再按一次`, async () => {
+  if ($('del-sel')) $('del-sel').onclick = () => armThen($('del-sel'), `確定${t("刪除")} ${SELECTED.size}${t(" 個項目")}和所有回報？再按一次`, async () => {
     const ids = [...SELECTED];
-    $('del-sel').textContent = '刪除中…';
+    $('del-sel').textContent = t('刪除中…');
     let ok = 0;
     for (const id of ids) { try { await api('deleteProject', { projectId: id }); ok++; } catch (e) { toast(e.message); } }
     SELECTED.clear(); SELECTING = false;
     await reloadProjects();
-    toast(`已刪除 ${ok} 個項目`);
+    toast(`${t("已刪除")} ${ok}${t(" 個項目")}`);
     renderHome();
   });
 }
@@ -835,34 +835,34 @@ let PD = null; // 編輯中的項目
 function editProject(p) {
   const isNew = !p;
   PD = p ? JSON.parse(JSON.stringify(p)) : { title: '全時間工作重點回報', desc: '每週一中午前，回報上一週（週一～週日）的重點。', start: ymd(mondayOf(new Date())), end: '', remindDay: 0, remindTime: '20:00', dueTime: '12:00', theme: 'youth', fields: DEFAULT_FIELDS() };
-  view(`${subbar(isNew ? '返回' : '返回項目', isNew ? '建立回報項目' : '編輯項目')}
+  view(`${subbar(isNew ? t('返回') : t('返回項目'), isNew ? t('建立回報項目') : t('編輯項目'))}
     <section class="pv-panel" id="pj-pv-wrap">
-      <div class="pv-label"><span class="tag">預覽</span><small>下面每改一個地方，這裏會跟著更新</small></div>
-      <div class="pv-tabs" role="tablist"><button type="button" role="tab" data-pv="form" aria-selected="${PV === 'form'}">填寫頁</button><button type="button" role="tab" data-pv="remind" aria-selected="${PV === 'remind'}">群組提醒卡</button></div>
+      <div class="pv-label"><span class="tag">${t("預覽")}</span><small>${t("下面每改一個地方，這裏會跟著更新")}</small></div>
+      <div class="pv-tabs" role="tablist"><button type="button" role="tab" data-pv="form" aria-selected="${PV === 'form'}">${t("填寫頁")}</button><button type="button" role="tab" data-pv="remind" aria-selected="${PV === 'remind'}">${t("群組提醒卡")}</button></div>
       <div id="pj-pv"></div>
     </section>
-    <div class="group"><label class="field"><span>項目名稱</span><input class="inp" id="pj-title" maxlength="40" value="${esc(PD.title)}"></label>
-      <label class="field"><span>說明（顯示在填寫頁）</span><textarea class="inp" id="pj-desc" rows="2" maxlength="200">${esc(PD.desc)}</textarea></label></div>
-    <div class="group"><h2>期間</h2><div class="row2">
-      <label class="field"><span>從哪一週開始</span><input class="inp" type="date" id="pj-start" value="${esc(PD.start)}"></label>
-      <label class="field"><span>到哪一週結束（選填）</span><input class="inp" type="date" id="pj-end" value="${esc(PD.end)}"></label></div>
-      <p class="help" style="font-size:12px;color:var(--ink-2);margin:0">一週是週一～週日；選任何一天都會算那一整週。沒填結束就一直進行到你按「停止回報」。</p></div>
-    <div class="group"><h2>提醒與截止</h2><div class="row2">
-      <label class="field"><span>提醒負責人</span><select class="inp" id="pj-rday">${Object.entries(REMIND_DAYS).map(([k, v]) => `<option value="${k}" ${+k === +PD.remindDay ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="field"><span>提醒時間</span><input class="inp" type="time" id="pj-rtime" value="${esc(PD.remindTime)}"></label></div>
-      <label class="field"><span>截止：該週結束後的週一幾點</span><input class="inp" type="time" id="pj-due" value="${esc(PD.dueTime)}" style="max-width:12em"></label>
-      <label class="field"><span>提醒信寄到哪個 Email（選填，多個用逗號分開）</span><input class="inp" type="email" id="pj-email" value="${esc(PD.email || '')}" placeholder="例如 name@gmail.com" autocomplete="email"></label>
-      <p class="help" style="font-size:12px;color:var(--ink-2);margin:0">時間到了會寄 Email，信裏有連結，點一下就能把提醒卡貼到群組。沒填 Email 就寄給總管理人；也可以不等信，隨時打開項目按「發提醒到群組」。</p></div>
-    <div class="group"><h2>圖卡色調</h2><div class="tones" role="radiogroup">${Object.entries(THEMES).map(([k, t]) => `<button type="button" role="radio" aria-checked="${PD.theme === k}" data-theme="${k}" style="--sw:${t.btn};--sw2:${t.notch}"><i></i>${t.name}</button>`).join('')}</div></div>
-    <div class="group"><h2>回報欄位</h2><p style="font-size:13px;color:var(--ink-2);margin:-4px 0 10px">照順序顯示在填寫頁和群組圖卡上。名單可以設定格數、是否開放填寫者再加一格，和可複選的代號。</p>
+    <div class="group"><label class="field"><span>${t("項目名稱")}</span><input class="inp" id="pj-title" maxlength="40" value="${esc(PD.title)}"></label>
+      <label class="field"><span>${t("說明（顯示在填寫頁）")}</span><textarea class="inp" id="pj-desc" rows="2" maxlength="200">${esc(PD.desc)}</textarea></label></div>
+    <div class="group"><h2>${t("期間")}</h2><div class="row2">
+      <label class="field"><span>${t("從哪一週開始")}</span><input class="inp" type="date" id="pj-start" value="${esc(PD.start)}"></label>
+      <label class="field"><span>${t("到哪一週結束（選填）")}</span><input class="inp" type="date" id="pj-end" value="${esc(PD.end)}"></label></div>
+      <p class="help" style="font-size:12px;color:var(--ink-2);margin:0">${t("一週是週一～週日；選任何一天都會算那一整週。沒填結束就一直進行到你按「停止回報」。")}</p></div>
+    <div class="group"><h2>${t("提醒與截止")}</h2><div class="row2">
+      <label class="field"><span>${t("提醒負責人")}</span><select class="inp" id="pj-rday">${Object.entries(REMIND_DAYS).map(([k, v]) => `<option value="${k}" ${+k === +PD.remindDay ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="field"><span>${t("提醒時間")}</span><input class="inp" type="time" id="pj-rtime" value="${esc(PD.remindTime)}"></label></div>
+      <label class="field"><span>${t("截止：該週結束後的週一幾點")}</span><input class="inp" type="time" id="pj-due" value="${esc(PD.dueTime)}" style="max-width:12em"></label>
+      <label class="field"><span>${t("提醒")}信寄到哪個 Email（選填，多個用逗號分開）</span><input class="inp" type="email" id="pj-email" value="${esc(PD.email || '')}" placeholder="例如 name@gmail.com" autocomplete="email"></label>
+      <p class="help" style="font-size:12px;color:var(--ink-2);margin:0">時間到了會寄 Email，信裏有連結，點一下就能把${t("提醒")}卡貼到群組。沒填 Email 就寄給總${t("管理")}人；也可以不等信，隨時打開項目按「${t("發提醒到群組")}」。</p></div>
+    <div class="group"><h2>${t("圖卡色調")}</h2><div class="tones" role="radiogroup">${Object.entries(THEMES).map(([k, t]) => `<button type="button" role="radio" aria-checked="${PD.theme === k}" data-theme="${k}" style="--sw:${t.btn};--sw2:${t.notch}"><i></i>${t.name}</button>`).join('')}</div></div>
+    <div class="group"><h2>${t("回報欄位")}</h2><p style="font-size:13px;color:var(--ink-2);margin:-4px 0 10px">照順序顯示在${t("填寫頁")}和群組圖卡上。名單可以${t("設定")}格數、是否開放填寫者${t("再加一格")}，和可複選的代號。</p>
       <div id="pj-fields"></div>
       <div class="add-field">${Object.entries(FIELD_TYPES).map(([k, v]) => `<button type="button" class="chip" data-addf="${k}">＋ ${v}</button>`).join('')}</div>
-      <a class="mydata-link" href="#pj-pv-wrap" id="to-pv" style="margin-top:6px">↑ 回到上面看預覽</a></div>
-    ${isNew ? '' : `<div class="group"><h2>停止或刪除</h2>
-      <button class="btn plain" id="pj-open">${PD.open ? '停止回報' : '重新開放回報'}</button>
-      <button class="btn cancel" id="pj-del" style="margin-top:10px">刪除這個項目</button>
-      <p style="font-size:12px;color:var(--ink-2)">刪除項目時，所有回報紀錄也會一起刪除，無法復原。只想暫停請用「停止回報」。</p></div>`}
-    <div class="dock"><div class="inner"><button class="btn send" id="pj-save">${isNew ? '建立項目' : '儲存'}</button></div></div>`);
+      <a class="mydata-link" href="#pj-pv-wrap" id="to-pv" style="margin-top:6px">↑ ${t("回到上面看預覽")}</a></div>
+    ${isNew ? '' : `<div class="group"><h2>${t("停止或刪除")}</h2>
+      <button class="btn plain" id="pj-open">${PD.open ? t('停止回報') : t('重新開放回報')}</button>
+      <button class="btn cancel" id="pj-del" style="margin-top:10px">${t("刪除這個項目")}</button>
+      <p style="font-size:12px;color:var(--ink-2)">${t("刪除")}項目時，所有回報${t("紀錄")}也會一起${t("刪除")}，無法復原。只想暫停請用「${t("停止回報")}」。</p></div>`}
+    <div class="dock"><div class="inner"><button class="btn send" id="pj-save">${isNew ? t('建立項目') : t('儲存')}</button></div></div>`);
   drawFieldEditor();
   $$('[data-pv]').forEach(b => b.onclick = () => { PV = b.dataset.pv; $$('[data-pv]').forEach(x => x.setAttribute('aria-selected', x === b)); drawPreview(); });
   ['pj-title', 'pj-desc', 'pj-due'].forEach(id => $(id).addEventListener('input', () => { PD.title = $('pj-title').value; PD.desc = $('pj-desc').value; PD.dueTime = $('pj-due').value || '12:00'; drawPreview(); }));
@@ -878,7 +878,7 @@ function editProject(p) {
     openProject(p.id, 'week'); // 首頁列表已在背景重抓
   };
   if ($('pj-del')) $('pj-del').onclick = () => armThen($('pj-del'), '確定刪除？所有回報都會刪除，再按一次', async () => {
-    await api('deleteProject', { projectId: p.id }); toast('已刪除'); await reloadProjects(); TAB = 'admin'; renderHome();
+    await api('deleteProject', { projectId: p.id }); toast(t('已刪除')); await reloadProjects(); TAB = 'admin'; renderHome();
   });
   $('to-pv').onclick = e => { e.preventDefault(); $('pj-pv-wrap').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' }); };
   $('pj-save').onclick = () => saveProject(isNew, p);
@@ -899,37 +899,37 @@ function formPreview(p, wk) {
   const infos = p.fields.filter(f => f.type === 'info');
   const lab = t => `<span style="font-weight:700;color:var(--ink);font-size:15px">${esc(t)}</span>`;
   let h = '';
-  if (infos.length) h += `<div class="group"><div class="info-row" style="${infos.length === 1 ? 'grid-template-columns:1fr' : ''}">${infos.map(f => `<label class="field"><span>${esc(f.label)}</span><input class="inp" disabled placeholder="${esc(f.label)}"></label>`).join('')}</div><p class="remember">這些會記住，下次自動帶入，也可以隨時改。</p></div>`;
+  if (infos.length) h += `<div class="group"><div class="info-row" style="${infos.length === 1 ? 'grid-template-columns:1fr' : ''}">${infos.map(f => `<label class="field"><span>${esc(f.label)}</span><input class="inp" disabled placeholder="${esc(f.label)}"></label>`).join('')}</div><p class="remember">${t("這些會記住，下次自動帶入，也可以隨時改。")}</p></div>`;
   p.fields.forEach(f => {
     if (f.type === 'number') h += `<div class="group"><label class="field">${lab(f.label)}<input class="inp num" disabled placeholder="0"></label></div>`;
     else if (f.type === 'list') {
       const tags = f.tags || [];
-      h += `<div class="group"><h2>${esc(f.label)}<small>${canAdd(f) ? `預設 ${+f.slots || 1} 格，可再加` : `固定 ${+f.slots || 1} 格`}</small></h2>${tags.length ? `<p class="legend">${tags.map(esc).join('／')}（可複選）</p>` : ''}
+      h += `<div class="group"><h2>${esc(f.label)}<small>${canAdd(f) ? `預設 ${+f.slots || 1} 格，可再加` : `固定 ${+f.slots || 1} 格`}</small></h2>${tags.length ? `<p class="legend">${tags.map(esc).join('／')}${t("（可複選）")}</p>` : ''}
         ${Array.from({ length: Math.min(+f.slots || 1, 30) }, (_, i) => `<div class="li"><span class="no">${i + 1}.</span><input disabled>${tags.length ? `<span class="tagset">${tags.map(t => `<button type="button" tabindex="-1" aria-pressed="false">${esc(tagCode(t))}</button>`).join('')}</span>` : '<span></span>'}</div>`).join('')}
-        ${canAdd(f) ? '<div class="add-slot" style="text-align:center">＋ 再加一格</div>' : ''}</div>`;
+        ${canAdd(f) ? tHTML('<div class="add-slot" style="text-align:center">＋ 再加一格</div>') : ''}</div>`;
     } else if (f.type === 'text') h += `<div class="group"><label class="field">${lab(f.label)}<textarea class="inp" disabled rows="2"></textarea></label></div>`;
-    else if (f.type === 'photo') h += `<div class="group"><h2>${esc(f.label)}<small>最多 ${MAX_PHOTOS} 張</small></h2><span class="btn plain small">上傳照片</span></div>`;
+    else if (f.type === 'photo') h += `<div class="group"><h2>${esc(f.label)}<small>${t("最多 ")}${MAX_PHOTOS}${t(" 張")}</small></h2><span class="btn plain small">${t("上傳照片")}</span></div>`;
   });
-  return `<p class="due" style="margin:0 0 8px">${weekLabel(wk)}・截止：<b>${dueLabel(wk, p.dueTime)}</b></p>
+  return `<p class="due" style="margin:0 0 8px">${weekLabel(wk)}・${t("截止：")}<b>${dueLabel(wk, p.dueTime)}</b></p>
     <div class="rform" style="${themeVars(themeOf(p))};box-shadow:none">
-      <p class="who">【你的名字】</p><p class="proj">${esc(p.title)}・${weekLabel(wk)}</p>
+      <p class="who">【${t("你的名字")}】</p><p class="proj">${esc(p.title)}・${weekLabel(wk)}</p>
       ${p.desc ? `<p class="proj" style="margin-top:-8px">${esc(p.desc)}</p>` : ''}
-      ${h || '<p class="empty" style="padding:20px 0">還沒有欄位</p>'}
-      <span class="btn send" style="display:block;text-align:center;margin:4px 0 12px;background:var(--line)">送出回報</span>
+      ${h || tHTML('<p class="empty" style="padding:20px 0">還沒有欄位</p>')}
+      <span class="btn send" style="display:block;text-align:center;margin:4px 0 12px;background:var(--line)">${t("送出回報")}</span>
     </div>`;
 }
 
 function drawFieldEditor() {
   $('pj-fields').innerHTML = PD.fields.map((f, i) => `<div class="fcard" data-fi="${i}">
     <div class="head"><span class="no">第 ${i + 1} 項</span>
-      <span class="ctl"><button type="button" data-up="${i}" aria-label="上移" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-down="${i}" aria-label="下移" ${i === PD.fields.length - 1 ? 'disabled' : ''}>↓</button><button type="button" data-delf="${i}" aria-label="刪除欄位">刪除</button></span></div>
-    <label class="field"><span>欄位名稱</span><input class="inp" data-flabel="${i}" value="${esc(f.label)}" placeholder="例如 青少年家聚會數" maxlength="30"></label>
-    <label class="field"><span>類型</span><select class="inp" data-ftype="${i}">${Object.entries(FIELD_TYPES).map(([k, v]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-    ${f.type === 'list' ? `<label class="field"><span>格數（可下拉選或直接打數字）</span><input class="inp" type="number" inputmode="numeric" min="1" max="30" list="slot-opts" data-slots="${i}" value="${+f.slots || 1}" style="max-width:9em"></label>
-      <label class="check"><input type="checkbox" data-more="${i}" ${canAdd(f) ? 'checked' : ''}><span>開放填寫者「再加一格」</span></label>
-      <label class="field"><span>代號（選填，可複選）</span><input class="inp" data-tags="${i}" value="${esc((f.tags || []).join('/'))}" placeholder="例如 A追求/B禱告/C出訪"></label>
+      <span class="ctl"><button type="button" data-up="${i}" aria-label="${t("上移")}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-down="${i}" aria-label="${t("下移")}" ${i === PD.fields.length - 1 ? 'disabled' : ''}>↓</button><button type="button" data-delf="${i}" aria-label="${t("刪除欄位")}">${t("刪除")}</button></span></div>
+    <label class="field"><span>${t("欄位名稱")}</span><input class="inp" data-flabel="${i}" value="${esc(f.label)}" placeholder="${t("例如 青少年家聚會數")}" maxlength="30"></label>
+    <label class="field"><span>${t("類型")}</span><select class="inp" data-ftype="${i}">${Object.entries(FIELD_TYPES).map(([k, v]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    ${f.type === 'list' ? `<label class="field"><span>${t("格數（可下拉選或直接打數字）")}</span><input class="inp" type="number" inputmode="numeric" min="1" max="30" list="slot-opts" data-slots="${i}" value="${+f.slots || 1}" style="max-width:9em"></label>
+      <label class="check"><input type="checkbox" data-more="${i}" ${canAdd(f) ? 'checked' : ''}><span>${t("開放填寫者「再加一格」")}</span></label>
+      <label class="field"><span>${t("代號（選填，可複選）")}</span><input class="inp" data-tags="${i}" value="${esc((f.tags || []).join('/'))}" placeholder="例如 A追求/B禱告/C出訪"></label>
       <p class="hint">代號用「/」分開；名單上只顯示第一個字母，例如「甘樂與A」。</p>` : ''}
-    ${f.type === 'info' ? '<p class="hint">每個人填一次就記住，下週自動帶入，例如專區、校園。</p>' : ''}
+    ${f.type === 'info' ? tHTML('<p class="hint">每個人填一次就記住，下週自動帶入，例如專區、校園。</p>') : ''}
   </div>`).join('') + `<datalist id="slot-opts">${[1, 2, 3, 4, 5, 6, 8, 10].map(n => `<option value="${n}">`).join('')}</datalist>`;
   const F = i => PD.fields[+i];
   $$('[data-ftype]').forEach(el => el.onchange = () => { const f = F(el.dataset.ftype); f.type = el.value; if (f.type === 'list') { f.slots = f.slots || 3; f.tags = f.tags || []; } drawFieldEditor(); });
@@ -942,7 +942,7 @@ function drawFieldEditor() {
   $$('[data-up]').forEach(b => b.onclick = () => move(+b.dataset.up, -1));
   $$('[data-down]').forEach(b => b.onclick = () => move(+b.dataset.down, 1));
   $$('[data-delf]').forEach(b => b.onclick = () => {
-    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '確定？'; setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = '刪除'; } }, 3000); return; }
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = t('確定？'); setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = t('刪除'); } }, 3000); return; }
     PD.fields.splice(+b.dataset.delf, 1); drawFieldEditor();
   });
 }
@@ -952,11 +952,11 @@ async function saveProject(isNew, old) {
   const proj = { title: $('pj-title').value.trim(), desc: $('pj-desc').value.trim(), start: $('pj-start').value, end: $('pj-end').value,
     remindDay: +$('pj-rday').value, remindTime: $('pj-rtime').value || '20:00', dueTime: $('pj-due').value || '12:00', theme: PD.theme, email: $('pj-email').value.trim(),
     fields: PD.fields.map(f => ({ ...f, label: String(f.label || '').trim() })).filter(f => f.label) };
-  if (!proj.title) { toast('請填寫項目名稱'); return; }
-  if (!proj.start) { toast('請選擇開始的週'); return; }
-  if (!proj.fields.length) { toast('至少要有一個回報欄位'); return; }
-  if (PD.fields.some(f => !String(f.label || '').trim())) { toast('有欄位沒有名稱，請填寫或刪除'); return; }
-  btn.disabled = true; btn.textContent = '儲存中';
+  if (!proj.title) { toast(t('請填寫項目名稱')); return; }
+  if (!proj.start) { toast(t('請選擇開始的週')); return; }
+  if (!proj.fields.length) { toast(t('至少要有一個回報欄位')); return; }
+  if (PD.fields.some(f => !String(f.label || '').trim())) { toast(t('有欄位沒有名稱，請填寫或刪除')); return; }
+  btn.disabled = true; btn.textContent = t('儲存中');
   try {
     const r = isNew ? await api('createProject', { project: proj }) : await api('updateProject', { projectId: old.id, project: proj });
     toast(isNew ? '已建立，可以把填寫連結或提醒卡發到群組' : '已儲存');
@@ -987,10 +987,10 @@ function renderProject() {
   MANAGING = true;
   const p = S.project;
   document.title = p.title;
-  view(`${subbar('所有項目', '')}
-    <h1 class="form-title" style="margin-top:0">${esc(p.title)} ${p.open ? '' : '<span class="pill off">已停止</span>'}</h1>
+  view(`${subbar(t('所有項目'), '')}
+    <h1 class="form-title" style="margin-top:0">${esc(p.title)} ${p.open ? '' : tHTML('<span class="pill off">已停止</span>')}</h1>
     <nav class="tabs" role="tablist">
-      ${[['week', '每週'], ['agg', '彙整'], ['members', `成員<span class="n">${S.members.length}</span>`], ['settings', '設定']].map(([k, v]) => `<button role="tab" aria-selected="${PTAB === k}" data-ptab="${k}">${v}</button>`).join('')}
+      ${[['week', t('每週')], ['agg', t('彙整')], ['members', `${t("成員")}<span class="n">${S.members.length}</span>`], ['settings', t('設定')]].map(([k, v]) => `<button role="tab" aria-selected="${PTAB === k}" data-ptab="${k}">${v}</button>`).join('')}
     </nav>
     <div id="ppanel"></div>`);
   $('back').onclick = () => { TAB = 'admin'; renderHome(); };
@@ -1013,21 +1013,21 @@ function renderWeekTab() {
   $('ppanel').innerHTML = `
     <h2 class="print-title">${esc(p.title)}・${weekLabel(wk)}</h2>
     <div class="week-bar"><select class="inp" id="swk">${S.weeks.map(w => `<option value="${w}" ${w === wk ? 'selected' : ''}>${weekLabel(w)}${w === S.defaultWeek ? '（本次）' : ''}</option>`).join('')}</select></div>
-    <p class="due">截止：<b>${dueLabel(wk, p.dueTime)}</b></p>
-    <div class="facts three"><div class="fact"><small>已回報</small><b>${reps.length}</b></div><div class="fact"><small>未回報</small><b>${missing.length}</b></div><div class="fact"><small>逾期</small><b>${late}</b></div></div>
-    <details class="rep" style="margin-top:12px"><summary><span class="nm">提醒卡預覽</span><span class="mt">群組裏看到的樣子</span></summary><div class="body">${remindPreview(p, wk, reps, missing, S.members.length)}</div></details>
-    <button class="btn send" id="remind" style="margin-top:12px">${missing.length ? `發提醒到群組（${missing.length} 人未交）` : '發提醒到群組'}</button>
-    <div class="btn-row"><button class="btn plain" id="copy-link">複製填寫連結</button><button class="btn plain" id="print">列印／存 PDF</button></div>
-    ${missing.length ? `<div class="sec-h"><h2>未回報</h2></div><div class="miss">${missing.map(m => `<span>${esc(m.name)}</span>`).join('')}</div>` : (reps.length ? '<p class="posted" style="margin-top:14px">這週全部都回報了。</p>' : '')}
-    ${reps.length ? `<div class="sec-h"><h2>本週合計</h2></div>
+    <p class="due">${t("截止：")}<b>${dueLabel(wk, p.dueTime)}</b></p>
+    <div class="facts three"><div class="fact"><small>${t("已回報")}</small><b>${reps.length}</b></div><div class="fact"><small>${t("未回報")}</small><b>${missing.length}</b></div><div class="fact"><small>${t("逾期")}</small><b>${late}</b></div></div>
+    <details class="rep" style="margin-top:12px"><summary><span class="nm">${t("提醒卡預覽")}</span><span class="mt">${t("群組裏看到的樣子")}</span></summary><div class="body">${remindPreview(p, wk, reps, missing, S.members.length)}</div></details>
+    <button class="btn send" id="remind" style="margin-top:12px">${missing.length ? `${t("發提醒到群組")}（${missing.length} 人未交）` : t('發提醒到群組')}</button>
+    <div class="btn-row"><button class="btn plain" id="copy-link">${t("複製填寫連結")}</button><button class="btn plain" id="print">${t("列印／存 PDF")}</button></div>
+    ${missing.length ? `<div class="sec-h"><h2>${t("未回報")}</h2></div><div class="miss">${missing.map(m => `<span>${esc(m.name)}</span>`).join('')}</div>` : (reps.length ? tHTML('<p class="posted" style="margin-top:14px">這週全部都回報了。</p>') : '')}
+    ${reps.length ? `<div class="sec-h"><h2>${t("本週合計")}</h2></div>
       <div class="stat">${ms.map(m => `<div class="metric"><span>${esc(m.label)}</span><span class="v">${sumOf(m, reps)}</span></div>`).join('')}</div>` : ''}
-    <div class="sec-h"><h2>回報內容</h2>${reps.length ? '<button class="btn plain small" id="copy-all">全部複製</button>' : ''}</div>
-    ${reps.length ? reps.map(x => repCard(p, x, false, false)).join('') : '<p class="empty">這週還沒有人回報。</p>'}`;
+    <div class="sec-h"><h2>${t("回報內容")}</h2>${reps.length ? tHTML('<button class="btn plain small" id="copy-all">全部複製</button>') : ''}</div>
+    ${reps.length ? reps.map(x => repCard(p, x, false, false)).join('') : tHTML('<p class="empty">這週還沒有人回報。</p>')}`;
   $('swk').onchange = () => { SWEEK = $('swk').value; renderWeekTab(); };
   $('remind').onclick = () => pickAndSend(remindFlex(p, wk, reps, missing, S.members.length), '已把提醒貼到群組');
-  $('copy-link').onclick = () => copyText(reportUrl(p.id), '已複製填寫連結');
+  $('copy-link').onclick = () => copyText(reportUrl(p.id), t('已複製填寫連結'));
   $('print').onclick = () => { $$('details.rep').forEach(d => d.open = true); setTimeout(() => window.print(), 100); if (inClient()) toast('LINE 裏面可能無法列印，可改用電腦或手機瀏覽器開啟平台'); };
-  if ($('copy-all')) $('copy-all').onclick = () => copyText(reps.map(x => reportText(p, x)).join('\n\n'), `已複製 ${reps.length} 則回報`);
+  if ($('copy-all')) $('copy-all').onclick = () => copyText(reps.map(x => reportText(p, x)).join('\n\n'), `${t("已複製")} ${reps.length} ${t("則回報")}`);
   bindRepCards(p, reps, () => openProject(p.id, 'week'));
 }
 
@@ -1056,25 +1056,25 @@ function renderAggTab() {
   const numCols = ms.filter(m => m.key !== '_n' && !m.sub);
 
   $('ppanel').innerHTML = `
-    <div class="sec-h" style="margin-top:0"><h2>範圍</h2><select class="inp" id="range">${[['4', '近 4 週'], ['8', '近 8 週'], ['13', '近 3 個月'], ['all', `全部（${S.weeks.length} 週）`]].map(([k, v]) => `<option value="${k}" ${RANGE === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div class="btn-row" style="margin-top:0"><button class="btn send" id="xlsx">匯出 Excel</button><button class="btn plain" id="print">列印／存 PDF</button></div>
-    <h2 class="print-title">${esc(p.title)}・彙整（${weeksInRange.length ? `${weekLabel(weeksInRange[weeksInRange.length - 1]).split('～')[0]}～${weekLabel(weeksInRange[0]).split('～')[1]}` : ''}）</h2>
+    <div class="sec-h" style="margin-top:0"><h2>${t("範圍")}</h2><select class="inp" id="range">${[['4', '近 4 週'], ['8', '近 8 週'], ['13', '近 3 個月'], ['all', `${t("全部")}（${S.weeks.length} 週）`]].map(([k, v]) => `<option value="${k}" ${RANGE === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="btn-row" style="margin-top:0"><button class="btn send" id="xlsx">${t("匯出 Excel")}</button><button class="btn plain" id="print">${t("列印／存 PDF")}</button></div>
+    <h2 class="print-title">${esc(p.title)}・${t("彙整")}（${weeksInRange.length ? `${weekLabel(weeksInRange[weeksInRange.length - 1]).split('～')[0]}～${weekLabel(weeksInRange[0]).split('～')[1]}` : ''}）</h2>
 
-    <div class="sec-h"><h2>依${gf ? esc(gf.label) : '全部'}彙整</h2>${infos.length ? `<select class="inp" id="groupby">${infos.map(f => `<option value="${f.id}" ${f.id === GROUPBY ? 'selected' : ''}>依${esc(f.label)}</option>`).join('')}<option value="" ${!GROUPBY ? 'selected' : ''}>不分組</option></select>` : ''}</div>
+    <div class="sec-h"><h2>依${gf ? esc(gf.label) : t('全部')}${t("彙整")}</h2>${infos.length ? `<select class="inp" id="groupby">${infos.map(f => `<option value="${f.id}" ${f.id === GROUPBY ? 'selected' : ''}>依${esc(f.label)}</option>`).join('')}<option value="" ${!GROUPBY ? 'selected' : ''}>${t("不分組")}</option></select>` : ''}</div>
     <div class="agg-wrap"><table class="agg"><thead><tr><th>${gf ? esc(gf.label) : ''}</th>${cols.map(m => `<th>${esc(m.label)}</th>`).join('')}</tr></thead><tbody>
       ${gkeys.map(g => `<tr><td>${esc(g)}</td>${cols.map(m => `<td>${sumOf(m, groups[g])}</td>`).join('')}</tr>`).join('')}
-      <tr class="total"><td>合計</td>${cols.map(m => `<td>${sumOf(m, reps)}</td>`).join('')}</tr>
+      <tr class="total"><td>${t("合計")}</td>${cols.map(m => `<td>${sumOf(m, reps)}</td>`).join('')}</tr>
     </tbody></table></div>
-    <p class="caption" style="text-align:left;margin:6px 0 0">「回報人數」是回報的人次；名單人數是每週加總，同一個人連續幾週都有算幾次。</p>
+    <p class="caption" style="text-align:left;margin:6px 0 0">「回報人數」是回報的人次；名單人數是${t("每週")}加總，同一個人連續幾週都有算幾次。</p>
 
-    <div class="sec-h"><h2>每週趨勢</h2><select class="inp" id="trend">${ms.map(m => `<option value="${m.key}" ${m.key === trendM.key ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
+    <div class="sec-h"><h2>${t("每週趨勢")}</h2><select class="inp" id="trend">${ms.map(m => `<option value="${m.key}" ${m.key === trendM.key ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
     <div class="stat"><div class="chart">${trend.map(x => `<div class="col"><div class="track"><span class="n">${x.v}</span><i style="height:${Math.round(x.v / maxV * 100)}%"></i></div><span class="d">${weekLabel(x.w).split('～')[0]}</span></div>`).join('')}</div></div>
 
-    <div class="sec-h"><h2>每個人</h2></div>
-    <div class="agg-wrap"><table class="agg"><thead><tr><th>姓名</th><th>回報週數</th>${numCols.map(m => `<th>${esc(m.label)}</th>`).join('')}</tr></thead><tbody>
+    <div class="sec-h"><h2>${t("每個人")}</h2></div>
+    <div class="agg-wrap"><table class="agg"><thead><tr><th>${t("姓名")}</th><th>${t("回報週數")}</th>${numCols.map(m => `<th>${esc(m.label)}</th>`).join('')}</tr></thead><tbody>
       ${people.map(x => `<tr><td class="link" data-person="${esc(x.m.userId)}">${esc(x.m.name)}</td><td>${x.n}／${weeksInRange.length}</td>${numCols.map(m => `<td>${sumOf(m, x.rs)}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>
-    <p class="caption" style="text-align:left;margin:6px 0 0">點名字可以看這個人每一週的回報。</p>`;
+    <p class="caption" style="text-align:left;margin:6px 0 0">${t("點名字可以看這個人每一週的回報。")}</p>`;
   $('range').onchange = () => { RANGE = $('range').value; renderAggTab(); };
   if ($('groupby')) $('groupby').onchange = () => { GROUPBY = $('groupby').value; renderAggTab(); };
   $('trend').onchange = () => { TREND = $('trend').value; renderAggTab(); };
@@ -1088,10 +1088,10 @@ function personView(uid) {
   const rs = S.reports.filter(r => r.userId === uid).sort((a, b) => b.week.localeCompare(a.week));
   const done = new Set(rs.map(r => r.week));
   const missed = S.weeks.filter(w => !done.has(w));
-  view(`${subbar('返回彙整', m.name)}
+  view(`${subbar(t('返回彙整'), m.name)}
     <p class="summary">${esc(p.title)}・回報 ${rs.length}／${S.weeks.length} 週${Object.values(m.info || {}).filter(Boolean).length ? `・${Object.values(m.info).filter(Boolean).map(esc).join('・')}` : ''}</p>
-    ${missed.length ? `<div class="stat" style="margin-bottom:12px"><h3>沒有回報的週</h3><div class="miss">${missed.map(w => `<span>${weekLabel(w)}</span>`).join('')}</div></div>` : ''}
-    ${rs.map((x, i) => repCard(p, x, i === 0, true)).join('') || '<p class="empty">還沒有回報。</p>'}`);
+    ${missed.length ? `<div class="stat" style="margin-bottom:12px"><h3>${t("沒有回報的週")}</h3><div class="miss">${missed.map(w => `<span>${weekLabel(w)}</span>`).join('')}</div></div>` : ''}
+    ${rs.map((x, i) => repCard(p, x, i === 0, true)).join('') || tHTML('<p class="empty">還沒有回報。</p>')}`);
   $('back').onclick = () => { PTAB = 'agg'; renderProject(); };
   bindRepCards(p, rs, async () => { S = await apiCached('projectStats', { projectId: p.id }); personView(uid); });
 }
@@ -1099,14 +1099,14 @@ function personView(uid) {
 function renderMembersTab() {
   const p = S.project;
   const cnt = uid => S.reports.filter(r => r.userId === uid).length;
-  $('ppanel').innerHTML = `<p class="summary">打開填寫連結並回報過一次的人，就會加入這裏；未回報名單以這份成員為準。離開的人可以移除（他的回報紀錄會保留）。</p>
+  $('ppanel').innerHTML = `<p class="summary">打開填寫連結並回報過一次的人，就會加入這裏；${t("未回報")}名單以這份${t("成員")}為準。離開的人可以${t("移除")}（他的回報${t("紀錄")}會保留）。</p>
     ${S.members.length ? `<ul class="members">${S.members.map(m => `<li><div class="line1"><span class="nm">${esc(m.name)}</span><span class="ph">${cnt(m.userId)} 週</span></div>
       <div class="line2"><span>${Object.entries(m.info || {}).filter(([k, v]) => v && p.fields.some(f => f.type === 'info' && f.label === k)).map(([k, v]) => `${esc(k)}：${esc(v)}`).join('　') || '&nbsp;'}</span>
-      <span class="acts"><button data-hist="${esc(m.userId)}">紀錄</button><button class="danger" data-rm="${esc(m.userId)}">移除</button></span></div></li>`).join('')}</ul>`
-      : '<p class="empty">還沒有成員。把填寫連結或提醒卡發到群組，大家回報後就會出現在這裏。</p>'}`;
+      <span class="acts"><button data-hist="${esc(m.userId)}">${t("紀錄")}</button><button class="danger" data-rm="${esc(m.userId)}">${t("移除")}</button></span></div></li>`).join('')}</ul>`
+      : tHTML('<p class="empty">還沒有成員。把填寫連結或提醒卡發到群組，大家回報後就會出現在這裏。</p>')}`;
   $$('[data-hist]').forEach(b => b.onclick = () => personView(b.dataset.hist));
-  $$('[data-rm]').forEach(b => b.onclick = () => armThen(b, '確定？', async () => {
-    S = await api('removeMember', { projectId: p.id, userId: b.dataset.rm }); toast('已移除'); renderProject();
+  $$('[data-rm]').forEach(b => b.onclick = () => armThen(b, t('確定？'), async () => {
+    S = await api('removeMember', { projectId: p.id, userId: b.dataset.rm }); toast(t('已移除')); renderProject();
   }));
 }
 
@@ -1282,38 +1282,38 @@ async function forwardFlow(kind, pid, wk, rid) {
 }
 
 /* ================= 我的資料：查看、修改、刪除 ================= */
-const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;">我的資料</a>`;
-const myDataLinkInline = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;">我的資料</a>`;
+const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;">${t("我的資料")}</a>`;
+const myDataLinkInline = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;">${t("我的資料")}</a>`;
 
 async function myDataFlow() {
   view(loading());
-  document.title = '我的資料';
+  document.title = t('我的資料');
   const d = await api('myData');
   const back = () => { if (R && R.project) reportFlow(R.project.id, R.week); else homeFlow(); };
   if (!d.found) {
-    view(`${subbar('返回', '我的資料')}${ticket({ title: '我的資料' }, `<div class="result-msg"><p>系統裏沒有你的資料。</p><p class="muted">回報一次之後，這裏會顯示你的姓名和記住的資料。</p></div>`)}`);
+    view(`${subbar(t('返回'), t('我的資料'))}${ticket({ title: t('我的資料') }, `<div class="result-msg"><p>${t("系統裏沒有你的資料。")}</p><p class="muted">${t("回報一次之後，這裏會顯示你的姓名和記住的資料。")}</p></div>`)}`);
     $('back').onclick = back; return;
   }
   const info = Object.entries(d.info || {});
-  view(`${subbar('返回', '我的資料')}
-    ${ticket({ title: '我的資料' }, `<div class="result-msg">
-      <label class="field"><span>姓名（顯示在回報上）</span><input class="inp" id="md-name" value="${esc(d.name)}" maxlength="20"></label>
+  view(`${subbar(t('返回'), t('我的資料'))}
+    ${ticket({ title: t('我的資料') }, `<div class="result-msg">
+      <label class="field"><span>${t("姓名（顯示在回報上）")}</span><input class="inp" id="md-name" value="${esc(d.name)}" maxlength="20"></label>
       ${info.map(([k, v], i) => `<label class="field"><span>${esc(k)}</span><input class="inp" data-mdk="${esc(k)}" value="${esc(v)}" maxlength="30"></label>`).join('')}
-      <button class="btn send" id="md-save" style="margin-top:4px">儲存</button>
-      <p class="muted" style="margin-top:14px">LINE：${esc(d.lineName || '')}・已回報 ${d.reports} 次</p>
-      <p class="muted" style="margin-top:14px">刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裏的圖卡無法收回。</p>
-      <button class="btn cancel" id="md-del" style="margin-top:10px">刪除我的資料</button>
+      <button class="btn send" id="md-save" style="margin-top:4px">${t("儲存")}</button>
+      <p class="muted" style="margin-top:14px">LINE：${esc(d.lineName || '')}・${t("已回報")} ${d.reports} 次</p>
+      <p class="muted" style="margin-top:14px">${t("刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裏的圖卡無法收回。")}</p>
+      <button class="btn cancel" id="md-del" style="margin-top:10px">${t("刪除我的資料")}</button>
     </div>`)}`);
   $('back').onclick = back;
   $('md-save').onclick = async () => {
     const info2 = {}; $$('[data-mdk]').forEach(el => { info2[el.dataset.mdk] = el.value.trim(); });
-    try { const r = await api('saveProfile', { name: $('md-name').value.trim(), info: info2 }); if (R) R.profile = r.profile; toast('已儲存'); } catch (e) { toast(e.message); }
+    try { const r = await api('saveProfile', { name: $('md-name').value.trim(), info: info2 }); if (R) R.profile = r.profile; toast(t('已儲存')); } catch (e) { toast(e.message); }
   };
-  $('md-del').onclick = () => armThen($('md-del'), '確定刪除？無法復原，再按一次', async () => {
+  $('md-del').onclick = () => armThen($('md-del'), t('確定刪除？無法復原，再按一次'), async () => {
     const r = await api('deleteMyData');
     setSession(null);
-    view(`<section class="solo">${ticket({ title: '已刪除你的資料' }, `<div class="result-msg"><p>已移除你的資料${r.reports ? `和 ${r.reports} 則回報` : ''}。</p></div>`, `<div class="stamp land ink" aria-hidden="true">已刪除</div>`)}
-      ${inClient() ? `<button class="btn plain" style="margin-top:18px" onclick="closeLine()">關閉</button>` : ''}</section>`);
+    view(`<section class="solo">${ticket({ title: t('已刪除你的資料') }, `<div class="result-msg"><p>${t("已移除你的資料")}${r.reports ? `和 ${r.reports} ${t("則回報")}` : ''}。</p></div>`, `<div class="stamp land ink" aria-hidden="true">${t("已刪除")}</div>`)}
+      ${inClient() ? `<button class="btn plain" style="margin-top:18px" onclick="closeLine()">${t("關閉")}</button>` : ''}</section>`);
   });
 }
 
@@ -1331,18 +1331,18 @@ function installFlow() {
   document.title = '安裝「工作回報」';
   const steps = isIOS()
     ? `<ol class="install-steps"><li>用 <b>Safari</b> 開啟這個頁面</li><li>點下方的「分享」按鈕 <span aria-hidden="true">⬆︎</span></li><li>往下滑，點「<b>加入主畫面</b>」</li><li>按右上角「新增」</li></ol>`
-    : `<ol class="install-steps"><li>點上面的「安裝到手機桌面」</li><li>如果沒有反應：點瀏覽器右上角「⋮」選單</li><li>選「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」</li></ol>`;
+    : `<ol class="install-steps"><li>點上面的「${t("安裝到手機桌面")}」</li><li>如果沒有反應：點瀏覽器右上角「⋮」選單</li><li>選「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」</li></ol>`;
   view(`<section class="solo install">
     <img class="app-icon" src="icons/icon-192.png" alt="" width="96" height="96">
-    <h1>工作回報</h1>
-    <p class="muted">把「全時間工作重點回報」放到手機桌面，像 App 一樣一點就開。</p>
-    ${isStandalone() ? '<p class="posted">已經安裝好了，從桌面的圖示打開即可。</p>' : `<button class="btn send" id="do-install" ${isIOS() ? 'hidden' : ''}>安裝到手機桌面</button>${steps}`}
+    <h1>${t("工作回報")}</h1>
+    <p class="muted">把「${t("全時間工作重點回報")}」放到手機桌面，像 App 一樣一點就開。</p>
+    ${isStandalone() ? tHTML('<p class="posted">已經安裝好了，從桌面的圖示打開即可。</p>') : `<button class="btn send" id="do-install" ${isIOS() ? 'hidden' : ''}>${t("安裝到手機桌面")}</button>${steps}`}
     <p class="muted small">第一次從桌面打開時，會請你用 LINE 帳號登入一次。</p>
-    <button class="btn plain" id="go-platform" style="margin-top:14px">前往平台</button>
+    <button class="btn plain" id="go-platform" style="margin-top:14px">${t("前往平台")}</button>
   </section>`);
   const btn = $('do-install');
   if (btn) btn.onclick = async () => {
-    if (!installPrompt) { toast('請依照下面的步驟，從瀏覽器選單安裝'); return; }
+    if (!installPrompt) { toast(t('請依照下面的步驟，從瀏覽器選單安裝')); return; }
     installPrompt.prompt();
     const r = await installPrompt.userChoice.catch(() => null);
     installPrompt = null;
@@ -1400,7 +1400,7 @@ function startTour(steps) {
     <div class="tour-bubble" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text">
       <div class="tour-head"><h2 id="tour-title"></h2><span class="tour-count"></span></div>
       <p id="tour-text"></p>
-      <div class="tour-btns"><button type="button" class="tour-skip">跳過</button><button type="button" class="tour-prev">上一步</button><button type="button" class="tour-next">下一步</button></div>
+      <div class="tour-btns"><button type="button" class="tour-skip">${t("跳過")}</button><button type="button" class="tour-prev">${t("上一步")}</button><button type="button" class="tour-next">${t("下一步")}</button></div>
     </div>`;
   document.body.append(el);
   TOUR = { el, steps, i: -1, from: TAB };

@@ -5,3 +5,22 @@ function chooseLanguage(saved, languages, language) {
   return Array.from(list).some(value => /^zh(?:-|$)/i.test(value)) ? 'zh' : 'en';
 }
 if (typeof module !== 'undefined') module.exports = { chooseLanguage };
+
+let currentLanguage = 'zh';
+if (typeof document !== 'undefined') {
+  let savedLanguage = null;
+  try { savedLanguage = localStorage.getItem('lang'); } catch (_) {}
+  currentLanguage = chooseLanguage(savedLanguage, navigator.languages, navigator.language);
+  document.documentElement.lang = currentLanguage === 'zh' ? 'zh-Hant' : 'en';
+  const toggle = document.getElementById('lang-toggle');
+  toggle.addEventListener('click', () => {
+    try { localStorage.setItem('lang', currentLanguage === 'zh' ? 'en' : 'zh'); } catch (_) {}
+    location.reload();
+  });
+}
+
+function t(key) { return currentLanguage === 'en' ? (TRANSLATIONS[key] || key) : key; }
+function tHTML(text) {
+  if (currentLanguage !== 'en') return text;
+  return text.replace(TRANSLATION_PATTERN, key => TRANSLATIONS[key]);
+}
