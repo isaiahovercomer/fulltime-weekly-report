@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const { chooseLanguage } = require('../build/language.js');
+assert.equal(chooseLanguage(null, ['zh-TW']), 'zh');
+assert.equal(chooseLanguage(null, ['en-US']), 'en');
+assert.equal(chooseLanguage(null, ['ja-JP']), 'en');
+assert.equal(chooseLanguage(null, ['en-US', 'zh-Hant']), 'zh');
+assert.equal(chooseLanguage('en', ['zh-TW']), 'en');
+assert.equal(chooseLanguage('zh', ['en-US']), 'zh');
+assert.equal(chooseLanguage(null, [], 'zh-CN'), 'zh');
+console.log('language choice checks passed');

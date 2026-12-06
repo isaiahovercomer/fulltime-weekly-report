@@ -34,6 +34,7 @@ cat <<'H'
 </style>
 </head>
 <body>
+<button type="button" id="lang-toggle" class="lang-toggle" aria-label="切換語言 / Switch language">中／EN</button>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
 H
 echo "<footer class=\"app-ver\" id=\"app-ver\">全時間工作重點回報 $VER（$VDATE）</footer>"
@@ -42,7 +43,13 @@ cat <<'H'
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 <script>
 H
-cat build/app.js
+printf 'const TRANSLATIONS = '
+cat build/translations.json
+cat <<'J'
+;
+const TRANSLATION_PATTERN = new RegExp(Object.keys(TRANSLATIONS).sort((a,b) => b.length-a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+J
+cat build/language.js build/app.js
 cat <<'H'
 </script>
 </body>
