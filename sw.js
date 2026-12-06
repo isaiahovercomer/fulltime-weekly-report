@@ -1,6 +1,6 @@
 // 安裝到手機桌面用的 Service Worker。
 // 一律先抓網路上的最新版，抓不到（離線）才用上次存下來的，所以更新網頁後不會卡在舊版。
-const CACHE = 'report-v1.22.0';
+const CACHE = 'report-v1.23.0';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', e => {

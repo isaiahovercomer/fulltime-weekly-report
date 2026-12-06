@@ -189,3 +189,4 @@ header.top .help { width: 44px; height: 44px; }
 /* Language control remains in document flow and does not cover page actions. */
 .lang-toggle { display: block; min-width: 64px; min-height: 44px; margin: 4px max(12px, calc((100% - 720px) / 2)) 0 auto; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
 .lang-toggle:focus-visible { outline: 3px solid #8a5b18; outline-offset: 2px; }
+html[lang="en"] .stamp { font-size: 13px; letter-spacing: 0; }
