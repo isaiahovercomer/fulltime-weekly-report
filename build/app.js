@@ -1355,6 +1355,25 @@ function installFlow() {
   $('go-platform').onclick = () => { location.href = `${location.origin}${location.pathname}?pwa=1`; };
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+/* 網頁先用手機裡存的版本打開（比較快）；背景發現有新版時，畫面下方提示「有新版本・更新」 */
+(function () {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  const had = !!navigator.serviceWorker.controller; let shown = false;
+  const ask = () => {
+    if (shown || document.getElementById('upd-bar')) return; shown = true;
+    const en = /^en/i.test(document.documentElement.lang || '') || (/^en/i.test(navigator.language || '') && !/^zh/i.test(document.documentElement.lang || ''));
+    const bar = document.createElement('div');
+    bar.id = 'upd-bar'; bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:8px 8px 8px 16px;border-radius:14px;background:#2F3343;color:#fff;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+    bar.innerHTML = `<span>${en ? 'A new version is available' : '有新版本'}</span><button type="button" style="border:0;border-radius:10px;padding:8px 14px;background:#C49356;color:#fff;font-weight:700;font-size:15px">${en ? 'Update' : '更新'}</button><button type="button" aria-label="${en ? 'Close' : '關閉'}" style="border:0;background:none;color:#fff;font-size:20px;padding:4px 8px">×</button>`;
+    const [go, x] = bar.querySelectorAll('button');
+    go.onclick = () => location.reload(); x.onclick = () => bar.remove();
+    document.body.appendChild(bar);
+  };
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'page-updated') ask(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) ask(); });
+})();
+
 
 /* ================= 使用教學（金框導覽，沿用活動登記平台） =================
    之後加功能時：新步驟標上 since: 新版本號，並把 TOUR_VERSION 加 1 */
