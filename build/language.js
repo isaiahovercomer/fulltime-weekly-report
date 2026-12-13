@@ -14,7 +14,7 @@ if (typeof document !== 'undefined') {
   currentLanguage = chooseLanguage(savedLanguage, navigator.languages, navigator.language);
   document.documentElement.lang = currentLanguage === 'zh' ? 'zh-Hant' : 'en';
   const toggle = document.getElementById('lang-toggle');
-  if (currentLanguage === 'en') { document.title = 'Full-time Service Weekly Report'; const footer = document.getElementById('app-ver'); footer.textContent = footer.textContent.replace('全時間工作重點回報', 'Full-time Service Weekly Report'); }
+  if (currentLanguage === 'en') { document.title = 'Full-time Service Weekly Report'; const footer = document.getElementById('app-ver-text'); footer.textContent = footer.textContent.replace('全時間工作重點回報', 'Full-time Service Weekly Report').replace('（', ' (').replace('）', ')'); document.getElementById('app-ver-home').textContent = 'Website Overview'; }
   toggle.addEventListener('click', () => {
     try { localStorage.setItem('lang', currentLanguage === 'zh' ? 'en' : 'zh'); } catch (_) {}
     location.reload();

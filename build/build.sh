@@ -34,10 +34,10 @@ cat <<'H'
 </style>
 </head>
 <body>
-<button type="button" id="lang-toggle" class="lang-toggle" aria-label="切換語言 / Switch language">中／EN</button>
+<button type="button" id="lang-toggle" class="lang-toggle" aria-label="切換語言 / Switch language">中 / EN</button>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
 H
-echo "<footer class=\"app-ver\" id=\"app-ver\">全時間工作重點回報 $VER（$VDATE）</footer>"
+echo "<footer class=\"app-ver\" id=\"app-ver\"><span id=\"app-ver-text\">全時間工作重點回報 $VER（$VDATE）</span> · <a id=\"app-ver-home\" href=\"https://isaiah-hub.pages.dev/\" style=\"color:inherit;text-decoration:underline\">網頁總覽</a></footer>"
 cat <<'H'
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>

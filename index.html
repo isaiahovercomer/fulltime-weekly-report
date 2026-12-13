@@ -247,7 +247,7 @@
   .chart .track { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; }
   .chart .col i { width: 100%; max-width: 36px; background: var(--marigold); border-radius: 6px 6px 2px 2px; }
   .chart .n { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
-  .chart .d { font-size: 11px; color: var(--ink-2); margin-top: 5px; white-space: nowrap; }
+  .chart .d { font-size: 12px; color: var(--ink-2); margin-top: 5px; white-space: nowrap; }
 
   /* ---------- 成員 ---------- */
   .add-member { background: var(--paper); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
@@ -544,9 +544,9 @@ html[lang="en"] .stamp { font-size: 13px; letter-spacing: 0; }
 </style>
 </head>
 <body>
-<button type="button" id="lang-toggle" class="lang-toggle" aria-label="切換語言 / Switch language">中／EN</button>
+<button type="button" id="lang-toggle" class="lang-toggle" aria-label="切換語言 / Switch language">中 / EN</button>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
-<footer class="app-ver" id="app-ver">全時間工作重點回報 v1.23.2（2026/12/10）</footer>
+<footer class="app-ver" id="app-ver"><span id="app-ver-text">全時間工作重點回報 v1.23.3（2026/12/13）</span> · <a id="app-ver-home" href="https://isaiah-hub.pages.dev/" style="color:inherit;text-decoration:underline">網頁總覽</a></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 <script>
@@ -850,7 +850,7 @@ if (typeof document !== 'undefined') {
   currentLanguage = chooseLanguage(savedLanguage, navigator.languages, navigator.language);
   document.documentElement.lang = currentLanguage === 'zh' ? 'zh-Hant' : 'en';
   const toggle = document.getElementById('lang-toggle');
-  if (currentLanguage === 'en') { document.title = 'Full-time Service Weekly Report'; const footer = document.getElementById('app-ver'); footer.textContent = footer.textContent.replace('全時間工作重點回報', 'Full-time Service Weekly Report'); }
+  if (currentLanguage === 'en') { document.title = 'Full-time Service Weekly Report'; const footer = document.getElementById('app-ver-text'); footer.textContent = footer.textContent.replace('全時間工作重點回報', 'Full-time Service Weekly Report').replace('（', ' (').replace('）', ')'); document.getElementById('app-ver-home').textContent = 'Website Overview'; }
   toggle.addEventListener('click', () => {
     try { localStorage.setItem('lang', currentLanguage === 'zh' ? 'en' : 'zh'); } catch (_) {}
     location.reload();
