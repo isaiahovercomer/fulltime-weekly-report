@@ -183,7 +183,6 @@
   "系統裏沒有你的資料。": "Your data is not in the system.",
   "回報一次之後，這裏會顯示你的姓名和記住的資料。": "After your first report, your name and saved data will appear here.",
   "姓名（顯示在回報上）": "Name (shown on reports)",
-  "刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裏的圖卡無法收回。": "Deleting removes your name, saved data, and all reports. Cards already posted to groups cannot be recalled.",
   "刪除我的資料": "Delete my data",
   "確定刪除？無法復原，再按一次": "Delete permanently? Press again to confirm.",
   "已刪除你的資料": "Your data has been deleted",
@@ -278,5 +277,16 @@
   "這一週不在回報期間內": "This week is outside the reporting period.",
   "這個項目已經停止回報": "Reporting is closed for this project.",
   "還沒有人登入過平台，請先從 LINE 打開平台一次": "No one has signed in yet. Open the platform from LINE first.",
-  "還沒有進行中的項目": "There are no active projects."
+  "還沒有進行中的項目": "There are no active projects.",
+  "照片上傳中…": "Uploading photos…",
+  "請等照片上傳完成": "Please wait for the photos to finish uploading.",
+  "清理照片失敗：": "Could not remove photo: ",
+  "刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。照片會移至雲端硬碟垃圾桶；已經貼在群組裏的圖卡無法收回，LINE 可能保留快取。": "Deleting removes your name, saved data, and all reports. Photos are moved to the Google Drive trash. Cards already posted to groups cannot be recalled, and LINE may keep cached copies.",
+  "沒有權限查看這個項目的每週回報": "You don't have permission to view this project's weekly reports.",
+  "項目代碼重複，請聯絡管理員檢查試算表": "Duplicate project ID. Please ask the administrator to check the spreadsheet.",
+  "回報已在其他地方修改，請保留輸入並重新載入確認": "This report was changed elsewhere. Keep a copy of your entries and reload to check.",
+  "照片不屬於這位使用者": "This photo does not belong to you.",
+  "照片已失效或已移除，請重新上傳": "This photo is no longer available. Please upload it again.",
+  "照片網址無效": "Invalid photo link.",
+  "照片格式無效": "Invalid photo format."
 }
