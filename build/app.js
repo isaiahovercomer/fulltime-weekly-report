@@ -11,7 +11,8 @@ const DEMO_MODE = PARAMS.get('demo') || '';
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let NAV = 0; // 每換一次畫面加 1；背景抓到新資料時，只在使用者還停在同一個畫面才重畫
-const view = html => { NAV++; $app.innerHTML = html; window.scrollTo(0, 0); };
+let ACTIVE_DRAFT_FORM = null;
+const view = html => { cleanupActiveDrafts(); NAV++; $app.innerHTML = html; window.scrollTo(0, 0); };
 const $ = id => document.getElementById(id);
 const $$ = sel => Array.from(document.querySelectorAll(sel));
 /** 載入中的骨架畫面：先把版面排出來，資料到了再填進去 */
@@ -265,6 +266,7 @@ async function demoApi(action, d) {
     case 'deleteProject': demo.projects = demo.projects.filter(p => p.id !== d.projectId); return { ok: true };
     case 'removeMember': demo.members[d.projectId] = demo.members[d.projectId].filter(u => u !== d.userId); return { ok: true, ...statsOf(P(d.projectId)) };
     case 'uploadImage': return { ok: true, url: d.data };
+    case 'discardImage': return { ok: true };
     case 'myData': return { ok: true, found: !!demo.people[me], name: prof().name, info: prof().info, lineName: '簡晨光 Isaiah Chien', reports: demo.reports.filter(r => r.userId === me).length, projects: 1 };
     case 'deleteReport': { const r = demo.reports.find(x => x.id === d.reportId); if (!r) throw new Error('找不到這則回報'); if (r.userId !== me && !demo.me.isAdmin) throw new Error('只能刪除自己的回報'); demo.reports = demo.reports.filter(x => x !== r); return { ok: true, week: r.week }; }
     case 'deleteMyData': return { ok: true, reports: demo.reports.filter(r => r.userId === me).length };
@@ -290,7 +292,7 @@ async function api(action, data = {}) {
   return apiRaw(action, data);
 }
 async function apiRaw(action, data = {}) {
-  if (DEMO) { const r = await demoApi(action, data); if (!READS.has(action) && action !== 'uploadImage') afterWrite(data); return JSON.parse(JSON.stringify(r)); }
+  if (DEMO) { const r = await demoApi(action, data); if (!READS.has(action) && action !== 'uploadImage' && action !== 'discardImage') afterWrite(data); return JSON.parse(JSON.stringify(r)); }
   const body = { action, ...data };
   const s = action === 'session' ? null : getSession();
   if (s) body.session = s.token; else { await LIFF_READY; body.idToken = liff.getIDToken(); }
@@ -306,7 +308,7 @@ async function apiRaw(action, data = {}) {
     if (j.error === 'TOKEN_EXPIRED') { await LIFF_READY; liff.logout(); liff.login({ redirectUri: location.href }); throw new Error('登入已過期，正在重新登入'); }
     throw new Error(j.error);
   }
-  if (!READS.has(action) && action !== 'session' && action !== 'uploadImage') afterWrite(data);
+  if (!READS.has(action) && action !== 'session' && action !== 'uploadImage' && action !== 'discardImage') afterWrite(data);
   return j;
 }
 
@@ -314,7 +316,8 @@ async function apiRaw(action, data = {}) {
    後端（Google Apps Script）每次要 1～2 秒，所以讀取的結果存在手機裏；
    打開畫面時先顯示上次的內容，新資料回來若有不同再更新畫面。送出、修改、刪除後清掉暫存。 */
 const READS = new Set(['home', 'project', 'projectStats', 'weekReports', 'myReports', 'myData']);
-const CACHE_KEY = 'report.cache.v1';
+const CACHE_KEY = 'report.cache.v2'; // v2：回報加上版本；舊暫存（含別人的每週回報）一併清掉
+try { localStorage.removeItem('report.cache.v1'); } catch (e) {}
 let CACHE = {};
 try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); const tk = (getSession() || {}).token || ''; CACHE = c.owner === tk.slice(0, 12) ? c.data || {} : {}; } catch (e) { CACHE = {}; }
 let cacheTimer;
@@ -328,7 +331,8 @@ function saveCache() {
     } catch (e) {}
   }, 300);
 }
-function clearCache() { CACHE = {}; INFLIGHT.clear(); saveCache(); }
+let cacheGeneration = 0; // 清掉暫存後，清之前就送出的讀取結果不再寫回暫存
+function clearCache() { cacheGeneration++; CACHE = {}; INFLIGHT.clear(); saveCache(); }
 /** 送出、修改、刪除之後：清掉暫存，並馬上在背景重抓首頁和這個項目，回去時就不用等 */
 function afterWrite(data) {
   clearCache();
@@ -342,7 +346,8 @@ function apiCached(action, data = {}, onFresh) {
   const k = ckey(action, data), old = CACHE[k];
   let p = INFLIGHT.get(k);
   if (!p) {
-    p = api(action, data).then(r => { CACHE[k] = r; saveCache(); return r; }).finally(() => INFLIGHT.delete(k));
+    const generation = cacheGeneration;
+    p = api(action, data).then(r => { if (generation === cacheGeneration) { CACHE[k] = r; saveCache(); } return r; }).finally(() => { if (INFLIGHT.get(k) === p) INFLIGHT.delete(k); });
     INFLIGHT.set(k, p);
   }
   if (old === undefined) return p;
@@ -487,6 +492,12 @@ function reportForm() {
     ${R.mine ? `<button class="btn cancel" id="del-mine" style="margin-top:16px">${tr("刪除這週的回報")}</button>` : ''}
     <footer class="page-foot"><a class="mydata-link" href="#" id="my-hist">${tr("我的回報紀錄")}</a><a class="mydata-link" href="#" id="week-all">${tr("本週大家的回報")}</a>${myDataLinkInline()}</footer>
   </section>`);
+  R.pendingUploads = 0;
+  R.uploadingFields = {};
+  R.uploadStatus = {};
+  R.draftPhotos = new Set(); // 這次表單新上傳、還沒送出的照片；離開沒送出就請後端清掉
+  R.submitting = false;
+  ACTIVE_DRAFT_FORM = R;
   drawFields();
   R.dirty = false;
   ['input', 'click'].forEach(ev => $('rform').addEventListener(ev, e => { if (e.target.closest('input,textarea,select,button,label')) R.dirty = true; }));
@@ -548,23 +559,112 @@ function drawFields() {
     d[b.dataset.add].push({ n: '', t: [] }); drawFields();
     const ins = $$(`[data-list="${b.dataset.add}"]`); ins[ins.length - 1].focus();
   });
-  $$('[data-delph]').forEach(b => b.onclick = () => { d[b.dataset.delph].splice(+b.dataset.i, 1); drawFields(); });
+  $$('[data-delph]').forEach(b => b.onclick = () => {
+    const url = d[b.dataset.delph].splice(+b.dataset.i, 1)[0];
+    R.dirty = true;
+    drawFields();
+    if (R.draftPhotos && R.draftPhotos.has(url)) {
+      R.draftPhotos.delete(url);
+      api('discardImage', { url }).catch(e => toast(tr('清理照片失敗：') + tr(e.message)));
+    }
+  });
   $$('[data-photo]').forEach(inp => inp.onchange = () => uploadPhotos(inp));
+  syncUploadUi(R);
 }
 
-async function uploadPhotos(inp) {
-  const fid = inp.dataset.photo, files = Array.from(inp.files || []);
-  inp.value = '';
-  const st = $(`ph-status-${fid}`);
-  for (const file of files) {
-    if (R.data[fid].length >= MAX_PHOTOS) { toast(`${tr("最多 ")}${MAX_PHOTOS}${tr(" 張")}`); break; }
-    st.textContent = tr('上傳中…');
+/** 照片上傳中或送出中：送出按鈕暫停，顯示進度 */
+function syncUploadUi(form) {
+  if (!form || R !== form || !$('rform')) return;
+  (form.project.fields || []).forEach(f => {
+    if (f.type !== 'photo') return;
+    const st = $(`ph-status-${f.id}`);
+    if (st) st.textContent = (form.uploadStatus && form.uploadStatus[f.id]) || '';
+  });
+  const btn = $('submit');
+  if (!btn) return;
+  if (form.submitting) { btn.disabled = true; btn.textContent = tr('送出中'); }
+  else if (form.pendingUploads > 0) { btn.disabled = true; btn.textContent = tr('照片上傳中…'); }
+  else { btn.disabled = false; btn.textContent = form.mine ? tr('儲存修改並發到群組') : tr('送出回報'); }
+}
+
+/** 請後端把沒送出的照片移到垃圾桶；關閉網頁時用 sendBeacon，才送得出去 */
+function discardDraftPhotos(urls, useBeacon) {
+  const list = [...new Set((urls || []).filter(Boolean))];
+  if (!list.length || DEMO) return;
+  const payloadData = list.length === 1 ? { url: list[0] } : { urls: list };
+  if (useBeacon) {
+    const s = getSession();
+    const body = { action: 'discardImage', ...payloadData };
+    if (s) body.session = s.token;
+    else if (LIFF_OK && window.liff && liff.isLoggedIn()) body.idToken = liff.getIDToken();
+    else return;
+    const payload = JSON.stringify(body);
     try {
-      const dataUrl = await shrinkImage(file, 1200, 0.82);
-      R.data[fid].push((await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url);
-    } catch (e) { toast(tr('上傳失敗：') + tr(e.message)); }
+      if (navigator.sendBeacon && navigator.sendBeacon(GAS_URL, new Blob([payload], { type: 'text/plain;charset=utf-8' }))) return;
+    } catch (e) {}
+    try { fetch(GAS_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload }).catch(() => {}); } catch (e) {}
+    return;
   }
-  drawFields();
+  api('discardImage', payloadData).catch(() => {});
+}
+
+function cleanupActiveDrafts(useBeacon) {
+  const form = ACTIVE_DRAFT_FORM;
+  if (!form) return;
+  if (!useBeacon) ACTIVE_DRAFT_FORM = null;
+  if (form.submitting) return;
+  const urls = form.draftPhotos ? [...form.draftPhotos] : [];
+  if (form.draftPhotos) form.draftPhotos.clear();
+  if (urls.length) discardDraftPhotos(urls, useBeacon);
+}
+
+function hasUnsavedUploadOrDraft() {
+  return !!(ACTIVE_DRAFT_FORM && R === ACTIVE_DRAFT_FORM && $('rform') &&
+    (ACTIVE_DRAFT_FORM.submitting || ACTIVE_DRAFT_FORM.pendingUploads > 0 || (ACTIVE_DRAFT_FORM.draftPhotos && ACTIVE_DRAFT_FORM.draftPhotos.size > 0)));
+}
+addEventListener('beforeunload', e => {
+  if (hasUnsavedUploadOrDraft()) { e.preventDefault(); e.returnValue = ''; }
+});
+addEventListener('pagehide', e => {
+  if (!e.persisted) cleanupActiveDrafts(true);
+});
+
+async function uploadPhotos(inp) {
+  const form = R, fid = inp.dataset.photo, files = Array.from(inp.files || []);
+  inp.value = '';
+  if (!form || !files.length || form.submitting) return;
+  form.dirty = true;
+  form.pendingUploads = (form.pendingUploads || 0) + 1;
+  form.uploadingFields = form.uploadingFields || {};
+  form.uploadStatus = form.uploadStatus || {};
+  form.draftPhotos = form.draftPhotos || new Set();
+  form.uploadingFields[fid] = (form.uploadingFields[fid] || 0) + 1;
+  syncUploadUi(form);
+  try {
+    const total = files.length;
+    for (let idx = 0; idx < total; idx++) {
+      if (form !== ACTIVE_DRAFT_FORM || R !== form || !$('rform')) break;
+      if (form.data[fid].length >= MAX_PHOTOS) { toast(`${tr("最多 ")}${MAX_PHOTOS}${tr(" 張")}`); break; }
+      form.uploadStatus[fid] = total > 1 ? `${tr('上傳中…')} (${idx + 1}/${total})` : tr('上傳中…');
+      syncUploadUi(form);
+      try {
+        const dataUrl = await shrinkImage(files[idx], 1200, 0.82);
+        const url = (await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url;
+        if (form !== ACTIVE_DRAFT_FORM || R !== form || !$('rform') || form.data[fid].length >= MAX_PHOTOS) {
+          discardDraftPhotos([url]); // 上傳途中已離開表單或已滿，這張不用了
+        } else {
+          form.data[fid].push(url);
+          form.draftPhotos.add(url);
+          drawFields();
+        }
+      } catch (e) { toast(tr('上傳失敗：') + tr(e.message)); }
+    }
+  } finally {
+    form.pendingUploads = Math.max(0, (form.pendingUploads || 1) - 1);
+    form.uploadingFields[fid] = Math.max(0, (form.uploadingFields[fid] || 1) - 1);
+    if (!form.uploadingFields[fid]) form.uploadStatus[fid] = '';
+    if (R === form && $('rform')) drawFields();
+  }
 }
 
 function shrinkImage(file, maxW, quality) {
@@ -598,15 +698,31 @@ function cleanData(p, d) {
 }
 
 async function submitReport() {
-  const p = R.project, btn = $('submit'), label = btn.textContent;
-  const data = cleanData(p, R.data);
+  const form = R;
+  if (!form || form.submitting) return;
+  if (form.pendingUploads > 0) { toast(tr('請等照片上傳完成')); return; }
+  const p = form.project;
+  const data = cleanData(p, form.data);
   const missingInfo = p.fields.filter(f => f.type === 'info' && !data[f.id]).map(f => f.label);
   if (missingInfo.length) { toast(`${tr("請填寫")}${missingInfo.join('、')}`); return; }
-  btn.disabled = true; btn.textContent = tr('送出中');
+  form.submitting = true;
+  syncUploadUi(form);
   try {
-    const r = await api('submit', { projectId: p.id, week: R.week, data });
-    resultView(r.report, true, r.updated, r);
-  } catch (e) { toast(tr(e.message)); btn.disabled = false; btn.textContent = label; }
+    // version：這份回報上次讀到的版本；別處已修改過就不覆蓋
+    const r = await api('submit', { projectId: p.id, week: form.week, data, version: form.mine ? form.mine.version || '' : '' });
+    form.submitting = false;
+    if (form.draftPhotos) form.draftPhotos.clear();
+    if (ACTIVE_DRAFT_FORM === form) ACTIVE_DRAFT_FORM = null;
+    if (R === form && $('rform')) resultView(r.report, true, r.updated, r);
+  } catch (e) {
+    toast(tr(e.message));
+    form.submitting = false;
+    if (ACTIVE_DRAFT_FORM !== form) {
+      const urls = form.draftPhotos ? [...form.draftPhotos] : [];
+      if (form.draftPhotos) form.draftPhotos.clear();
+      if (urls.length) discardDraftPhotos(urls);
+    } else syncUploadUi(form);
+  }
 }
 
 /** 送出後：蓋章、顯示回報內容、自動在群組貼出回報圖卡 */
@@ -692,9 +808,17 @@ async function historyFlow(pid) {
 
 /** 本週大家的回報（每週的文字大家都看得到） */
 async function weekAllFlow(pid, wk) {
-  if (CACHE[ckey('weekReports', { projectId: pid, week: wk })] === undefined) view(loading());
-  let nav; const start = NAV;
-  const r = await apiCached('weekReports', { projectId: pid, week: wk }, () => { if (stillHere(nav)) weekAllFlow(pid, wk); });
+  // 別人的回報不存在手機裏，每次向後端拿（後端會檢查是不是這個項目的成員）
+  view(loading());
+  const start = NAV;
+  let r;
+  try { r = await api('weekReports', { projectId: pid, week: wk }); }
+  catch (e) {
+    if (NAV !== start) return;
+    view(`${subbar(tr('填寫我的回報'), '')}<section class="solo">${ticket({ title: tr('無法開啟') }, `<div class="result-msg"><p>${esc(tr(e.message))}</p></div>`)}</section>`);
+    $('back').onclick = () => reportFlow(pid, wk);
+    return;
+  }
   if (NAV !== start) return;
   const p = r.project;
   MANAGING = false;
@@ -707,7 +831,6 @@ async function weekAllFlow(pid, wk) {
       <div class="stat" style="margin-bottom:6px">${ms.map(m => `<div class="metric"><span>${esc(metricLabel(m.label))}</span><span class="v">${sumOf(m, reps)}</span></div>`).join('')}</div>` : ''}
     <div class="sec-h"><h2>${tr("每個人的回報")}</h2>${reps.length ? tHTML('<button class="btn plain small" id="copy-all">全部複製</button>') : ''}</div>
     ${reps.length ? reps.map(x => repCard(p, x, false, false)).join('') : tHTML('<p class="empty">這週還沒有人回報。</p>')}`);
-  nav = NAV;
   if ($('copy-all')) $('copy-all').onclick = () => copyText(reps.map(x => reportText(p, x)).join('\n\n'), `${tr("已複製")} ${reps.length} ${tr("則回報")}`);
   $('back').onclick = () => reportFlow(pid, wk);
   bindRepCards(p, reps, () => weekAllFlow(pid, wk));
@@ -726,7 +849,7 @@ function deleteMine(btn, rep) {
   });
 }
 let MANAGING = false; // 正在看自己負責的項目（每週、個人紀錄）
-const canDelete = x => ME && (x.userId === ME.userId || ME.isAdmin || MANAGING);
+const canDelete = x => ME && ((x.mine || x.userId === ME.userId) || ME.isAdmin || MANAGING);
 
 /** 一則回報（可展開）；自己的回報或管理員可以刪除 */
 function repCard(p, x, open, showWeek) {
@@ -1303,7 +1426,7 @@ async function myDataFlow() {
       ${info.map(([k, v], i) => `<label class="field"><span>${esc(k)}</span><input class="inp" data-mdk="${esc(k)}" value="${esc(v)}" maxlength="30"></label>`).join('')}
       <button class="btn send" id="md-save" style="margin-top:4px">${tr("儲存")}</button>
       <p class="muted" style="margin-top:14px">LINE：${esc(d.lineName || '')}・${tr("已回報")} ${d.reports}${currentLanguage === "en" ? " times" : " 次"}</p>
-      <p class="muted" style="margin-top:14px">${tr("刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。已經貼在群組裏的圖卡無法收回。")}</p>
+      <p class="muted" style="margin-top:14px">${tr("刪除後，你的姓名、記住的資料和所有回報紀錄都會移除。照片會移至雲端硬碟垃圾桶；已經貼在群組裏的圖卡無法收回，LINE 可能保留快取。")}</p>
       <button class="btn cancel" id="md-del" style="margin-top:10px">${tr("刪除我的資料")}</button>
     </div>`)}`);
   $('back').onclick = back;
