@@ -4,10 +4,10 @@
     --sky-2: #F0E9DB;      /* 次要底色 */
     --paper: #FFFDF8;      /* 票券紙 */
     --ink: #2F3343;        /* 主要文字（海軍藍） */
-    --ink-2: #67645F;      /* 次要文字 */
+    --ink-2: #595752;      /* 次要文字 */
     --rule: #E4DCCC;       /* 分隔、邊框 */
     --marigold: #C49356;   /* 金色點綴、票根 */
-    --gold-text: #8A6431;  /* 米白底上的金色文字 */
+    --gold-text: #78552A;  /* 米白底上的金色文字 */
     --gold-soft: rgba(196, 147, 86, .16);
     --line: #2F3343;       /* 主要動作按鈕 */
     --line-dark: #1E2130;
@@ -308,7 +308,7 @@
   .tour-count { flex: none; font-size: 12px; font-weight: 700; color: var(--chrome-muted); font-variant-numeric: tabular-nums; }
   .tour-bubble p { margin: 6px 0 12px; }
   .tour-btns { display: flex; align-items: center; gap: 6px; }
-  .tour-btns button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 99px; background: transparent; font-size: 15px; color: var(--chrome-fg); cursor: pointer; }
+  .tour-btns button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 99px; background: transparent; font-size: 15px; color: var(--chrome-fg); cursor: pointer; }
   .tour-btns .tour-skip { color: var(--chrome-muted); padding-left: 4px; margin-right: auto; }
   .tour-btns .tour-next { background: var(--marigold); color: var(--chrome); font-weight: 700; padding: 0 18px; }
   .tour-btns button:disabled { opacity: .4; cursor: default; }
