@@ -520,26 +520,26 @@ function drawFields() {
   let html = '';
   if (infos.length) {
     html += `<div class="group"><div class="info-row" style="${infos.length === 1 ? 'grid-template-columns:1fr' : ''}">${infos.map(f =>
-      `<label class="field"><span>${esc(f.label)}</span><input class="inp" data-info="${f.id}" value="${esc(d[f.id])}" maxlength="30"></label>`).join('')}</div>
+      `<label class="field"><span>${esc(f.label)}</span><input class="inp" data-info="${esc(f.id)}" value="${esc(d[f.id])}" maxlength="30"></label>`).join('')}</div>
       <p class="remember">${tr("這些會記住，下次自動帶入，也可以隨時改。")}</p></div>`;
   }
   p.fields.forEach(f => {
     if (f.type === 'info') return;
     if (f.type === 'number') {
-      html += `<div class="group"><label class="field"><span style="font-weight:700;color:var(--ink);font-size:15px">${esc(f.label)}</span><input class="inp num" type="number" inputmode="numeric" min="0" data-num="${f.id}" value="${esc(d[f.id])}" placeholder="0"></label></div>`;
+      html += `<div class="group"><label class="field"><span style="font-weight:700;color:var(--ink);font-size:15px">${esc(f.label)}</span><input class="inp num" type="number" inputmode="numeric" min="0" data-num="${esc(f.id)}" value="${esc(d[f.id])}" placeholder="0"></label></div>`;
     } else if (f.type === 'list') {
       const tags = f.tags || [];
       html += `<div class="group"><h2>${esc(f.label)}<small>${listItems(d[f.id]).length}${currentLanguage === "en" ? " people" : " 人"}</small></h2>
         ${tags.length ? `<p class="legend">${tags.map(esc).join('／')}${tr("（可複選）")}</p>` : ''}
-        ${d[f.id].map((x, i) => `<div class="li"><span class="no">${i + 1}.</span><input data-list="${f.id}" data-i="${i}" value="${esc(x.n)}" maxlength="20" aria-label="${esc(f.label)} ${currentLanguage === "en" ? "entry" : "第"} ${i + 1}${currentLanguage === "en" ? "" : " 位"}">
-          ${tags.length ? `<span class="tagset">${tags.map(tg => `<button type="button" data-tag="${f.id}" data-i="${i}" data-t="${esc(tg)}" aria-pressed="${(x.t || []).includes(tg)}" title="${esc(tg)}">${esc(tagCode(tg))}</button>`).join('')}</span>` : '<span></span>'}</div>`).join('')}
-        ${canAdd(f) ? `<button type="button" class="add-slot" data-add="${f.id}">＋ ${tr("再加一格")}</button>` : ''}</div>`;
+        ${d[f.id].map((x, i) => `<div class="li"><span class="no">${i + 1}.</span><input data-list="${esc(f.id)}" data-i="${i}" value="${esc(x.n)}" maxlength="20" aria-label="${esc(f.label)} ${currentLanguage === "en" ? "entry" : "第"} ${i + 1}${currentLanguage === "en" ? "" : " 位"}">
+          ${tags.length ? `<span class="tagset">${tags.map(tg => `<button type="button" data-tag="${esc(f.id)}" data-i="${i}" data-t="${esc(tg)}" aria-pressed="${(x.t || []).includes(tg)}" title="${esc(tg)}">${esc(tagCode(tg))}</button>`).join('')}</span>` : '<span></span>'}</div>`).join('')}
+        ${canAdd(f) ? `<button type="button" class="add-slot" data-add="${esc(f.id)}">＋ ${tr("再加一格")}</button>` : ''}</div>`;
     } else if (f.type === 'text') {
-      html += `<div class="group"><label class="field"><span style="font-weight:700;color:var(--ink);font-size:15px">${esc(f.label)}</span><textarea class="inp" data-text="${f.id}" maxlength="1000" rows="4">${esc(d[f.id])}</textarea></label></div>`;
+      html += `<div class="group"><label class="field"><span style="font-weight:700;color:var(--ink);font-size:15px">${esc(f.label)}</span><textarea class="inp" data-text="${esc(f.id)}" maxlength="1000" rows="4">${esc(d[f.id])}</textarea></label></div>`;
     } else if (f.type === 'photo') {
       html += `<div class="group"><h2>${esc(f.label)}<small>${tr("最多 ")}${MAX_PHOTOS}${tr(" 張")}</small></h2>
-        <div class="photos">${d[f.id].map((u, i) => `<div class="ph"><img src="${esc(u)}" alt=""><button type="button" data-delph="${f.id}" data-i="${i}" aria-label="${tr("移除照片")}">×</button></div>`).join('')}</div>
-        ${d[f.id].length < MAX_PHOTOS ? `<label class="btn plain small" style="cursor:pointer">${tr("上傳照片")}<input type="file" accept="image/*" multiple data-photo="${f.id}" hidden></label> <span class="legend" id="ph-status-${f.id}"></span>` : ''}</div>`;
+        <div class="photos">${d[f.id].map((u, i) => `<div class="ph"><img src="${esc(u)}" alt=""><button type="button" data-delph="${esc(f.id)}" data-i="${i}" aria-label="${tr("移除照片")}">×</button></div>`).join('')}</div>
+        ${d[f.id].length < MAX_PHOTOS ? `<label class="btn plain small" style="cursor:pointer">${tr("上傳照片")}<input type="file" accept="image/*" multiple data-photo="${esc(f.id)}" hidden></label> <span class="legend" id="ph-status-${esc(f.id)}"></span>` : ''}</div>`;
     }
   });
   $('fields').innerHTML = html;
@@ -754,7 +754,7 @@ function resultView(rep, justSent, updated, extra = {}) {
 
 const photosHtml = (p, rep) => {
   const urls = p.fields.filter(f => f.type === 'photo').flatMap(f => (rep.data || {})[f.id] || []);
-  return urls.length ? `<div class="rphotos">${urls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : '';
+  return urls.length ? `<div class="rphotos">${urls.map(u => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : '';
 };
 
 /** 從群組裏打開的就直接以本人名義貼到那個群組；不是的話用 LINE 的選單選群組 */
@@ -906,10 +906,10 @@ function renderHome() {
 function renderMine() {
   const list = PROJECTS.filter(p => p.open);
   $('panel').innerHTML = list.length ? `<div class="stubs">${list.map(p => `
-    <button class="stub-card proj-card" data-open="${p.id}" style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
+    <button class="stub-card proj-card" data-open="${esc(p.id)}" style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
       <div class="info"><div class="t">${esc(p.title)}</div>
         <div class="d">${weekLabel(p.defaultWeek)}・${tr("截止")} <b>${dueLabel(p.defaultWeek, p.dueTime)}</b>${p.owner ? `・${tr("負責人")} ${esc(p.owner)}` : ''}</div>
-        ${p.mineDone ? tHTML('<span class="pill ok">已回報</span>') : tHTML('<span class="pill todo">還沒回報</span>')}${p.canManage ? ` <span class="pill manage" data-manage="${p.id}" role="button" tabindex="0">${tr("管理")} ›</span>` : ''}</div>
+        ${p.mineDone ? tHTML('<span class="pill ok">已回報</span>') : tHTML('<span class="pill todo">還沒回報</span>')}${p.canManage ? ` <span class="pill manage" data-manage="${esc(p.id)}" role="button" tabindex="0">${tr("管理")} ›</span>` : ''}</div>
       <div class="count"><b>${p.submitted}</b><small>／${p.memberCount} ${tr("人已交")}</small></div>
     </button>`).join('')}</div>`
     : `<div class="empty"><p>${tr("目前沒有進行中的回報項目。")}</p><p class="muted">${tr("項目負責人會在群組貼出提醒，點提醒就能填寫。也可以到「我負責的項目」自己建立一個。")}</p></div>`;
@@ -927,7 +927,7 @@ function renderAdminList() {
     ${list.length ? `<div class="list-head"><span>${SELECTING ? `${tr("已選 ")}${SELECTED.size}${currentLanguage === "en" ? "" : " 個"}` : `${currentLanguage === "en" ? "" : "共 "}${list.length}${tr(" 個項目")}`}</span>
       <span class="list-acts">${SELECTING ? `<button class="btn plain small" id="sel-all">${SELECTED.size === list.length ? tr('全不選') : tr('全選')}</button>` : ''}<button class="btn plain small" id="sel-toggle">${SELECTING ? tr('完成') : tr('選取')}</button></span></div>
     <div class="stubs ${SELECTING ? 'selecting' : ''}">${list.map(p => `
-      <button class="stub-card proj-card ${p.open ? '' : 'past'}" data-proj="${p.id}" ${SELECTING ? `role="checkbox" aria-checked="${SELECTED.has(p.id)}"` : ''} style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
+      <button class="stub-card proj-card ${p.open ? '' : 'past'}" data-proj="${esc(p.id)}" ${SELECTING ? `role="checkbox" aria-checked="${SELECTED.has(p.id)}"` : ''} style="${themeVars(themeOf(p))};border-left:6px solid var(--line)">
         <div class="info">${SELECTING ? '<span class="check" aria-hidden="true"></span>' : ''}<div class="t">${esc(p.title)}</div>
           <div class="d">${tr("每週")}${currentLanguage === 'en' ? tr(REMIND_DAYS[p.remindDay] || '週日') : (REMIND_DAYS[p.remindDay] ? REMIND_DAYS[p.remindDay].slice(1) : '日')} ${esc(p.remindTime)} ${tr("提醒")}・${tr("週一")} ${esc(p.dueTime)} ${tr("截止")}${ME.isAdmin && p.owner ? `<br>${tr("負責人")} ${esc(p.owner)}` : ''}</div>
           ${p.open ? `<span class="pill ok">${tr("回報中")}</span>` : tHTML('<span class="pill off">已停止</span>')}</div>
@@ -1137,7 +1137,7 @@ function renderWeekTab() {
   const ms = metricsOf(p).filter(m => m.key !== '_n');
   $('ppanel').innerHTML = `
     <h2 class="print-title">${esc(p.title)}・${weekLabel(wk)}</h2>
-    <div class="week-bar"><select class="inp" id="swk">${S.weeks.map(w => `<option value="${w}" ${w === wk ? 'selected' : ''}>${weekLabel(w)}${w === S.defaultWeek ? tr('（本次）') : ''}</option>`).join('')}</select></div>
+    <div class="week-bar"><select class="inp" id="swk">${S.weeks.map(w => `<option value="${esc(w)}" ${w === wk ? 'selected' : ''}>${weekLabel(w)}${w === S.defaultWeek ? tr('（本次）') : ''}</option>`).join('')}</select></div>
     <p class="due">${tr("截止：")}<b>${dueLabel(wk, p.dueTime)}</b></p>
     <div class="facts three"><div class="fact"><small>${tr("已回報")}</small><b>${reps.length}</b></div><div class="fact"><small>${tr("未回報")}</small><b>${missing.length}</b></div><div class="fact"><small>${tr("逾期")}</small><b>${late}</b></div></div>
     <details class="rep" style="margin-top:12px"><summary><span class="nm">${tr("提醒卡預覽")}</span><span class="mt">${tr("群組裏看到的樣子")}</span></summary><div class="body">${remindPreview(p, wk, reps, missing, S.members.length)}</div></details>
@@ -1185,14 +1185,14 @@ function renderAggTab() {
     <div class="btn-row" style="margin-top:0"><button class="btn send" id="xlsx">${tr("匯出 Excel")}</button><button class="btn plain" id="print">${tr("列印／存 PDF")}</button></div>
     <h2 class="print-title">${esc(p.title)}・${tr("彙整")}（${weeksInRange.length ? `${weekLabel(weeksInRange[weeksInRange.length - 1]).split('～')[0]}～${weekLabel(weeksInRange[0]).split('～')[1]}` : ''}）</h2>
 
-    <div class="sec-h"><h2>${currentLanguage === "en" ? "By " : "依"}${gf ? esc(gf.label) : tr('全部')}${tr("彙整")}</h2>${infos.length ? `<select class="inp" id="groupby">${infos.map(f => `<option value="${f.id}" ${f.id === GROUPBY ? 'selected' : ''}>${currentLanguage === "en" ? "By " : "依"}${esc(f.label)}</option>`).join('')}<option value="" ${!GROUPBY ? 'selected' : ''}>${tr("不分組")}</option></select>` : ''}</div>
+    <div class="sec-h"><h2>${currentLanguage === "en" ? "By " : "依"}${gf ? esc(gf.label) : tr('全部')}${tr("彙整")}</h2>${infos.length ? `<select class="inp" id="groupby">${infos.map(f => `<option value="${esc(f.id)}" ${f.id === GROUPBY ? 'selected' : ''}>${currentLanguage === "en" ? "By " : "依"}${esc(f.label)}</option>`).join('')}<option value="" ${!GROUPBY ? 'selected' : ''}>${tr("不分組")}</option></select>` : ''}</div>
     <div class="agg-wrap"><table class="agg"><thead><tr><th>${gf ? esc(gf.label) : ''}</th>${cols.map(m => `<th>${esc(metricLabel(m.label))}</th>`).join('')}</tr></thead><tbody>
       ${gkeys.map(g => `<tr><td>${esc(g)}</td>${cols.map(m => `<td>${sumOf(m, groups[g])}</td>`).join('')}</tr>`).join('')}
       <tr class="total"><td>${tr("合計")}</td>${cols.map(m => `<td>${sumOf(m, reps)}</td>`).join('')}</tr>
     </tbody></table></div>
     <p class="caption" style="text-align:left;margin:6px 0 0">${tr("「回報人數」是回報的人次；名單人數是每週加總，同一個人連續幾週都有算幾次。")}</p>
 
-    <div class="sec-h"><h2>${tr("每週趨勢")}</h2><select class="inp" id="trend">${ms.map(m => `<option value="${m.key}" ${m.key === trendM.key ? 'selected' : ''}>${esc(metricLabel(m.label))}</option>`).join('')}</select></div>
+    <div class="sec-h"><h2>${tr("每週趨勢")}</h2><select class="inp" id="trend">${ms.map(m => `<option value="${esc(m.key)}" ${m.key === trendM.key ? 'selected' : ''}>${esc(metricLabel(m.label))}</option>`).join('')}</select></div>
     <div class="stat"><div class="chart">${trend.map(x => `<div class="col"><div class="track"><span class="n">${x.v}</span><i style="height:${Math.round(x.v / maxV * 100)}%"></i></div><span class="d">${weekLabel(x.w).split('～')[0]}</span></div>`).join('')}</div></div>
 
     <div class="sec-h"><h2>${tr("每個人")}</h2></div>
@@ -1460,7 +1460,7 @@ function installFlow() {
     ? `<ol class="install-steps"><li>用 <b>Safari</b> ${tr("開啟這個頁面")}</li><li>${tr("點下方的「分享」按鈕")} <span aria-hidden="true">⬆︎</span></li><li>${tr("往下滑，點「")}<b>${tr("加入主畫面")}</b>」</li><li>${tr("按右上角「新增」")}</li></ol>`
     : `<ol class="install-steps"><li>${tr("點上面的「安裝到手機桌面」")}</li><li>${tr("如果沒有反應：點瀏覽器右上角「⋮」選單")}</li><li>選「<b>${tr("安裝應用程式")}</b>」或「<b>${tr("加到主畫面")}</b>」</li></ol>`;
   view(`<section class="solo install">
-    <img class="app-icon" src="icons/icon-192.png" alt="" width="96" height="96">
+    <img class="app-icon" src="icons/icon-192.png" alt="" width="96" height="96" loading="lazy" decoding="async">
     <h1>${tr("工作回報")}</h1>
     <p class="muted">${tr("把「全時間工作重點回報」放到手機桌面，像 App 一樣一點就開。")}</p>
     ${isStandalone() ? tHTML('<p class="posted">已經安裝好了，從桌面的圖示打開即可。</p>') : `<button class="btn send" id="do-install" ${isIOS() ? 'hidden' : ''}>${tr("安裝到手機桌面")}</button>${steps}`}
